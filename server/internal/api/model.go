@@ -13,6 +13,8 @@ type Project struct {
 	Status         string  `json:"status"`
 	ContractType   string  `json:"contract_type"`
 	Remark         string  `json:"remark"`
+	QuotationID    int64   `json:"quotation_id"`
+	QuotationNo    string  `json:"quotation_no"`
 	CreatedAt      string  `json:"created_at"`
 	UpdatedAt      string  `json:"updated_at"`
 }
@@ -134,6 +136,8 @@ type Quotation struct {
 	Remark     string          `json:"remark"`
 	Completed  bool            `json:"completed"`
 	CompletedAt string         `json:"completed_at"`
+	Accepted   bool            `json:"accepted"`
+	AcceptedAt string          `json:"accepted_at"`
 	CreatedAt  string          `json:"created_at"`
 	Items      []QuotationItem `json:"items"`
 }

@@ -211,6 +211,8 @@ CREATE TABLE IF NOT EXISTS quotations (
 	remark      TEXT NOT NULL DEFAULT '',
 	completed   INTEGER NOT NULL DEFAULT 0,
 	completed_at TEXT NOT NULL DEFAULT '',
+	accepted    INTEGER NOT NULL DEFAULT 0,
+	accepted_at TEXT NOT NULL DEFAULT '',
 	created_at  TEXT NOT NULL
 );
 
@@ -567,6 +569,16 @@ func migrateWorkers(d *sql.DB) error {
 	}
 	if !qcols["customer_id"] {
 		if _, err := d.Exec(`ALTER TABLE quotations ADD COLUMN customer_id INTEGER DEFAULT NULL`); err != nil {
+			return err
+		}
+	}
+	if !qcols["accepted"] {
+		if _, err := d.Exec(`ALTER TABLE quotations ADD COLUMN accepted INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if !qcols["accepted_at"] {
+		if _, err := d.Exec(`ALTER TABLE quotations ADD COLUMN accepted_at TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
 		}
 	}

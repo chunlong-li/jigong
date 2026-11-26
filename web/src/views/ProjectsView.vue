@@ -26,6 +26,14 @@
         <el-table-column prop="name" label="项目名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="site_address" label="工地地址" min-width="160" show-overflow-tooltip />
         <el-table-column prop="client" label="客户" width="110" show-overflow-tooltip />
+        <el-table-column label="来源报价单" width="130" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-tag v-if="row.quotation_id" size="small" type="success" effect="plain">
+              {{ row.quotation_no || ('#' + row.quotation_id) }}
+            </el-tag>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="承包方式" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" effect="plain">{{ row.contract_type || '包工包料' }}</el-tag>

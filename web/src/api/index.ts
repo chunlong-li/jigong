@@ -11,6 +11,8 @@ export interface Project {
   status: string
   contract_type: string
   remark: string
+  quotation_id: number
+  quotation_no: string
   created_at: string
   updated_at: string
 }
@@ -370,6 +372,11 @@ export const api = {
     return get<Quotation[]>(`/api/quotations${q ? `?${q}` : ''}`)
   },
   completeQuotation: (id: number) => post<Quotation>(`/api/quotations/${id}/complete`, {}),
+  acceptQuotation: (id: number) =>
+    post<{ status: string; project_id: number; project_name: string; client: string }>(
+      `/api/quotations/${id}/accept`,
+      {},
+    ),
   quotation: (id: number) => get<Quotation>(`/api/quotations/${id}`),
   createQuotation: (q: Partial<Quotation>) => post<Quotation>('/api/quotations', q),
   updateQuotation: (id: number, q: Partial<Quotation>) => put<{ status: string }>(`/api/quotations/${id}`, q),

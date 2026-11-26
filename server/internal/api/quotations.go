@@ -24,7 +24,7 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 	}
 	sqlStr := `SELECT q.id, COALESCE(q.project_id,0), COALESCE(NULLIF(p.name,''), q.project_name),
 	                  q.room, q.contract_type, q.quote_type, COALESCE(q.customer_id,0), q.quote_no, q.quote_date, q.client, q.title,
-	                  q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.created_at
+	                  q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.accepted, q.accepted_at, q.created_at
 	           FROM quotations q LEFT JOIN projects p ON p.id = q.project_id
 	           WHERE ` + strings.Join(where, " AND ") + `
 	           ORDER BY q.id DESC LIMIT 500`
@@ -40,7 +40,7 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 		var x Quotation
 		if err := rows.Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.ContractType, &x.QuoteType,
 			&x.CustomerID, &x.QuoteNo, &x.QuoteDate, &x.Client, &x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount,
-			&x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.CreatedAt); err != nil {
+			&x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Accepted, &x.AcceptedAt, &x.CreatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -183,10 +183,10 @@ func (s *Server) findQuotation(id int64) (Quotation, error) {
 	var x Quotation
 	err := s.db.QueryRow(`SELECT q.id, COALESCE(q.project_id,0),
 		COALESCE(NULLIF(p.name,''), q.project_name), q.room, q.contract_type, q.quote_type, COALESCE(q.customer_id,0), q.quote_no, q.quote_date, q.client,
-		q.title, q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.created_at
+		q.title, q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.accepted, q.accepted_at, q.created_at
 		FROM quotations q LEFT JOIN projects p ON p.id = q.project_id WHERE q.id = ?`, id).
 		Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.ContractType, &x.QuoteType, &x.CustomerID, &x.QuoteNo, &x.QuoteDate, &x.Client,
-			&x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount, &x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.CreatedAt)
+			&x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount, &x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Accepted, &x.AcceptedAt, &x.CreatedAt)
 	if err != nil {
 		return x, err
 	}
@@ -353,4 +353,90 @@ func (s *Server) completeQuotation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, x)
+}
+
+// acceptQuotation 已接单：自动按报价单新建工地项目，并回写 project_id。
+func (s *Server) acceptQuotation(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	q, err := s.findQuotation(id)
+	if isNoRows(err) {
+		fail(w, 404, "报价单不存在")
+		return
+	}
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if q.Accepted {
+		fail(w, 409, "该报价单已经接单")
+		return
+	}
+
+	name := strings.TrimSpace(q.ProjectName)
+	if name == "" {
+		name = strings.TrimSpace(q.Client)
+	}
+	if name == "" {
+		name = "报价单 " + q.QuoteNo
+	}
+	client := strings.TrimSpace(q.Client)
+	contact, address := "", ""
+	if q.CustomerID > 0 {
+		var cname, ccontact, caddr string
+		_ = s.db.QueryRow(`SELECT name, contact, address FROM customers WHERE id = ?`, q.CustomerID).
+			Scan(&cname, &ccontact, &caddr)
+		if strings.TrimSpace(client) == "" {
+			client = cname
+		}
+		contact, address = ccontact, caddr
+	}
+	if strings.TrimSpace(client) == "" {
+		client = name
+	}
+	ct := q.ContractType
+	if ct == "" {
+		ct = "包工包料"
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	defer tx.Rollback()
+
+	t := now()
+	var pid int64
+	if err := tx.QueryRow(`INSERT INTO projects
+		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+		name, address, client, contact, round2(q.Total), time.Now().Format("2006-01-02"), "active", ct,
+		"由报价单 "+q.QuoteNo+" 接单生成", t, t).Scan(&pid); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	res, err := tx.Exec(`UPDATE quotations SET accepted = 1, accepted_at = ?, project_id = ?
+		WHERE id = ? AND COALESCE(accepted,0) = 0`, t, pid, id)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, 409, "该报价单已经接单")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"status":       "ok",
+		"project_id":   pid,
+		"project_name": name,
+		"client":       client,
+	})
 }

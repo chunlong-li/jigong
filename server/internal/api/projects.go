@@ -15,12 +15,15 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 
-	sqlStr := `SELECT id, name, site_address, client, contact, contract_amount,
-	                  start_date, status, contract_type, remark, created_at, updated_at
-	           FROM projects WHERE 1=1`
+	sqlStr := `SELECT p.id, p.name, p.site_address, p.client, p.contact, p.contract_amount,
+	                  p.start_date, p.status, p.contract_type, p.remark,
+	                  COALESCE((SELECT id FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), 0),
+	                  COALESCE((SELECT quote_no FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), ''),
+	                  p.created_at, p.updated_at
+	           FROM projects p WHERE 1=1`
 	args := []any{}
 	if q != "" {
-		sqlStr += ` AND (name LIKE ? OR client LIKE ? OR site_address LIKE ?)`
+		sqlStr += ` AND (p.name LIKE ? OR p.client LIKE ? OR p.site_address LIKE ?)`
 		like := "%" + q + "%"
 		args = append(args, like, like, like)
 	}
@@ -41,7 +44,8 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p Project
 		if err := rows.Scan(&p.ID, &p.Name, &p.SiteAddress, &p.Client, &p.Contact,
-			&p.ContractAmount, &p.StartDate, &p.Status, &p.ContractType, &p.Remark, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.ContractAmount, &p.StartDate, &p.Status, &p.ContractType, &p.Remark,
+			&p.QuotationID, &p.QuotationNo, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -88,10 +92,15 @@ func (s *Server) getProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p Project
-	err = s.db.QueryRow(`SELECT id, name, site_address, client, contact, contract_amount,
-		start_date, status, contract_type, remark, created_at, updated_at FROM projects WHERE id = ?`, id).
+	err = s.db.QueryRow(`SELECT p.id, p.name, p.site_address, p.client, p.contact, p.contract_amount,
+		p.start_date, p.status, p.contract_type, p.remark,
+		COALESCE((SELECT id FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), 0),
+		COALESCE((SELECT quote_no FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), ''),
+		p.created_at, p.updated_at
+		FROM projects p WHERE p.id = ?`, id).
 		Scan(&p.ID, &p.Name, &p.SiteAddress, &p.Client, &p.Contact, &p.ContractAmount,
-			&p.StartDate, &p.Status, &p.ContractType, &p.Remark, &p.CreatedAt, &p.UpdatedAt)
+			&p.StartDate, &p.Status, &p.ContractType, &p.Remark,
+			&p.QuotationID, &p.QuotationNo, &p.CreatedAt, &p.UpdatedAt)
 	if isNoRows(err) {
 		fail(w, 404, "项目不存在")
 		return

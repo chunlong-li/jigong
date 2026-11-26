@@ -26,9 +26,18 @@
         <el-table-column label="金额" width="130" align="right">
           <template #default="{ row }"><span class="money">{{ money(row.total) }}</span></template>
         </el-table-column>
-        <el-table-column label="操作" width="300" align="right">
+        <el-table-column label="接单" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="380" align="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button link :type="row.accepted ? 'info' : 'success'" :disabled="!!row.accepted" @click="accept(row)">
+              {{ row.accepted ? '已接单' : '已接单' }}
+            </el-button>
             <el-button link :type="row.completed ? 'info' : 'warning'" :disabled="!!row.completed" @click="complete(row)">
               {{ row.completed ? '已完成' : '已完成' }}
             </el-button>
@@ -466,6 +475,25 @@ async function save() {
     ElMessage.error(e.message)
   } finally {
     saving.value = false
+  }
+}
+
+async function accept(row: Quotation) {
+  try {
+    await ElMessageBox.confirm(
+      `接单后会按这张报价单自动新建工地项目「${row.project_name || row.quote_no}」，金额 ¥${money(row.total)}。是否接单？`,
+      '已接单',
+      { type: 'warning', confirmButtonText: '接单', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    const r = await api.acceptQuotation(row.id)
+    ElMessage.success(`已接单，已新建项目「${r.project_name}」`)
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e.message)
   }
 }
 
