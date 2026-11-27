@@ -81,6 +81,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Worker } from '../api'
 import { money } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 const list = ref<Worker[]>([])
 const loading = ref(false)

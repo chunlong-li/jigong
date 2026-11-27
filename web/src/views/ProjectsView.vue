@@ -22,7 +22,33 @@
     </div>
 
     <div class="card">
-      <el-table :data="list" v-loading="loading" empty-text="还没有项目，先新建一个">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+        <div v-for="row in list" :key="row.id" class="m-card">
+          <div class="m-card-head">
+            <span class="m-card-title">{{ row.name }}</span>
+            <el-tag size="small" :type="row.status === 'active' ? 'success' : row.status === 'paused' ? 'warning' : 'info'">
+              {{ row.status === 'active' ? '进行中' : row.status === 'paused' ? '暂停' : '已完工' }}
+            </el-tag>
+          </div>
+          <div class="m-card-row" v-if="row.client"><span>客户</span><b>{{ row.client }}</b></div>
+          <div class="m-card-row" v-if="row.site_address"><span>地址</span><b>{{ row.site_address }}</b></div>
+          <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type }}</b></div>
+          <div class="m-card-row"><span>合同金额</span><b class="money">¥ {{ money(row.contract_amount) }}</b></div>
+          <div class="m-card-row" v-if="row.quotation_no"><span>来源报价单</span><b>{{ row.quotation_no }}</b></div>
+          <div class="m-card-actions">
+            <el-button size="small" type="success" plain @click="openMaterial(row)">进料</el-button>
+            <el-button size="small" @click="openMaterialList(row)">进料明细</el-button>
+            <el-button size="small" type="primary" plain @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" v-if="row.status !== 'active'" @click="setStatus(row, 'active')">恢复</el-button>
+            <el-button size="small" v-if="row.status === 'active'" @click="setStatus(row, 'paused')">暂停</el-button>
+            <el-button size="small" v-if="row.status !== 'done'" @click="setStatus(row, 'done')">完工</el-button>
+            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          </div>
+        </div>
+        <div v-if="!list.length" class="m-empty">还没有项目，先新建一个</div>
+      </div>
+
+      <el-table v-else :data="list" v-loading="loading" empty-text="还没有项目，先新建一个">
         <el-table-column prop="name" label="项目名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="site_address" label="工地地址" min-width="160" show-overflow-tooltip />
         <el-table-column prop="client" label="客户" width="110" show-overflow-tooltip />
@@ -226,6 +252,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Material, type PriceItem, type Project } from '../api'
 import { money, qty, today } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 const list = ref<Project[]>([])
 const loading = ref(false)

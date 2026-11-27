@@ -20,7 +20,34 @@
         <span>未结已收：<span class="money pos">¥ {{ money(totalOpenReceived) }}</span></span>
       </div>
 
-      <el-table :data="list" v-loading="loading" empty-text="还没有客户，点右上角新增">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+        <div v-for="row in list" :key="row.id" class="m-card">
+          <div class="m-card-head">
+            <span class="m-card-title">{{ row.name }}</span>
+            <el-tag v-if="row.category" size="small" effect="plain">{{ row.category }}</el-tag>
+          </div>
+          <div class="m-card-row" v-if="row.contact || row.phone">
+            <span>联系人</span><b>{{ row.contact || '—' }} {{ row.phone }}</b>
+          </div>
+          <div class="m-card-row" v-if="row.address"><span>地址</span><b>{{ row.address }}</b></div>
+          <div class="m-card-row"><span>未结款</span>
+            <b class="money" :style="{ color: row.outstanding > 0 ? '#e6a23c' : '#67c23a' }">¥ {{ money(row.outstanding) }}</b>
+          </div>
+          <div class="m-card-row"><span>未结应付 / 已收</span>
+            <b>{{ money(row.open_payable) }} / {{ money(row.open_received) }}</b>
+          </div>
+          <div class="m-card-row"><span>未结单 / 总单</span><b>{{ row.open_count }} / {{ row.settle_count }}</b></div>
+          <div class="m-card-actions">
+            <el-button size="small" type="success" plain :disabled="!(row.outstanding > 0)" @click="openReceive(row)">已收</el-button>
+            <el-button size="small" @click="openPayments(row)">记录</el-button>
+            <el-button size="small" type="primary" plain @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          </div>
+        </div>
+        <div v-if="!list.length" class="m-empty">还没有客户，点右上角新增</div>
+      </div>
+
+      <el-table v-else :data="list" v-loading="loading" empty-text="还没有客户，点右上角新增">
         <el-table-column prop="name" label="客户名称" min-width="150" show-overflow-tooltip />
         <el-table-column label="分类" width="110" align="center">
           <template #default="{ row }">
@@ -145,6 +172,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { api, type Customer } from '../api'
 import { money } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 const list = ref<Customer[]>([])
 const loading = ref(false)

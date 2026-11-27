@@ -372,3 +372,131 @@ body {
     padding: 12px;
   }
 }
+
+
+/* ===== 手机端卡片列表 ===== */
+.m-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-card {
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff;
+}
+
+.m-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.m-card-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  color: #606266;
+  padding: 3px 0;
+}
+
+.m-card-row b {
+  color: #303133;
+  font-weight: 600;
+}
+
+.m-card-row .money {
+  font-weight: 600;
+}
+
+.m-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #ebeef5;
+}
+
+.m-card-actions .el-button {
+  margin-left: 0 !important;
+  flex: 1 1 auto;
+  min-width: 74px;
+}
+
+.m-empty {
+  text-align: center;
+  color: #909399;
+  padding: 28px 0;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  /* 弹窗里的两列布局改成上下堆叠 */
+  .el-col-12,
+  .el-col-md-12,
+  .el-col-sm-12 {
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+  }
+
+  /* 页面标题栏：按钮占满一行，方便点 */
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .page-header .el-button {
+    width: 100%;
+  }
+
+  /* 工具栏竖向排 */
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbar > * {
+    width: 100% !important;
+  }
+
+  /* 表格字体缩小、单元格留白收紧 */
+  .el-table {
+    font-size: 12px;
+  }
+
+  .el-table th.el-table__cell,
+  .el-table td.el-table__cell {
+    padding: 6px 0;
+  }
+
+  /* 弹窗内表格横向可滑动 */
+  .el-dialog .el-table {
+    overflow-x: auto;
+  }
+
+  .el-dialog .el-form-item {
+    margin-bottom: 14px;
+  }
+
+  /* 卡片里的金额右对齐更清楚 */
+  .m-card-row b {
+    text-align: right;
+  }
+}

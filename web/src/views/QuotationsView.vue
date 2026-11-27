@@ -11,7 +11,36 @@
     </div>
 
     <div class="card">
-      <el-table :data="list" v-loading="loading" empty-text="还没有报价单">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+        <div v-for="row in list" :key="row.id" class="m-card">
+          <div class="m-card-head">
+            <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
+            <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
+            <el-tag v-else-if="row.completed" size="small" type="info" effect="plain">已完成</el-tag>
+            <el-tag v-else size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
+              {{ row.quote_type || '客户报价' }}
+            </el-tag>
+          </div>
+          <div class="m-card-row"><span>编号</span><b>{{ row.quote_no }}</b></div>
+          <div class="m-card-row"><span>客户</span><b>{{ row.client || '—' }}</b></div>
+          <div class="m-card-row"><span>日期</span><b>{{ row.quote_date }}</b></div>
+          <div class="m-card-row"><span>金额</span><b class="money">¥ {{ money(row.total) }}</b></div>
+          <div class="m-card-actions">
+            <el-button size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" type="success" plain :disabled="!!row.accepted" @click="accept(row)">
+              {{ row.accepted ? '已接单' : '接单' }}
+            </el-button>
+            <el-button size="small" type="warning" plain :disabled="!!row.completed" @click="complete(row)">
+              {{ row.completed ? '已完成' : '完成' }}
+            </el-button>
+            <el-button size="small" type="primary" plain @click="exportExcel(row)">导出</el-button>
+            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          </div>
+        </div>
+        <div v-if="!list.length" class="m-empty">还没有报价单</div>
+      </div>
+
+      <el-table v-else :data="list" v-loading="loading" empty-text="还没有报价单">
         <el-table-column prop="quote_no" label="报价编号" width="150" />
         <el-table-column prop="project_name" label="项目名称" min-width="170" show-overflow-tooltip />
         <el-table-column prop="client" label="客户" width="130" show-overflow-tooltip />
@@ -202,6 +231,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Customer, type PriceItem, type Quotation } from '../api'
 import { money, today } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 interface ItemRow {
   room: string

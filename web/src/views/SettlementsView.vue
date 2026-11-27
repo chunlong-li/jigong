@@ -11,7 +11,39 @@
     </div>
 
     <div class="card">
-      <el-table :data="list" v-loading="loading" empty-text="还没有结算单">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+        <div v-for="row in list" :key="row.id" class="m-card">
+          <div class="m-card-head">
+            <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
+            <el-tag size="small" :type="row.settled ? 'success' : 'info'" effect="plain">
+              {{ row.settled ? '已结' : '未结' }}
+            </el-tag>
+          </div>
+          <div class="m-card-row"><span>编号</span><b>{{ row.settle_no }}</b></div>
+          <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type || '包工包料' }}</b></div>
+          <div class="m-card-row"><span>期间</span><b>{{ row.period_start || '-' }} ~ {{ row.period_end || '-' }}</b></div>
+          <div class="m-card-row"><span>应付</span><b class="money">¥ {{ money(row.payable) }}</b></div>
+          <div class="m-card-row">
+            <span>已收</span>
+            <b class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '#67c23a' }">
+              ¥ {{ money(row.received) }}
+            </b>
+          </div>
+          <div class="m-card-actions">
+            <el-button size="small" @click="openView(row)">查看</el-button>
+            <el-button size="small" :disabled="!!row.settled" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" type="warning" plain :disabled="!!row.settled" @click="openReceived(row)">已收</el-button>
+            <el-button size="small" type="primary" plain :disabled="!!row.settled" @click="settle(row)">
+              {{ row.settled ? '已结' : '标记已结' }}
+            </el-button>
+            <el-button size="small" type="success" plain @click="exportExcel(row)">导出</el-button>
+            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          </div>
+        </div>
+        <div v-if="!list.length" class="m-empty">还没有结算单</div>
+      </div>
+
+      <el-table v-else :data="list" v-loading="loading" empty-text="还没有结算单">
         <el-table-column prop="settle_no" label="结算编号" width="150" />
         <el-table-column prop="project_name" label="项目" min-width="170" show-overflow-tooltip />
         <el-table-column label="承包方式" width="110" align="center">
@@ -365,6 +397,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Customer, type PriceItem, type Project, type Quotation, type Settlement } from '../api'
 import { money, monthStart, today } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 interface Row {
   room: string
