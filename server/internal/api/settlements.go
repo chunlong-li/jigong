@@ -371,7 +371,7 @@ func (s *Server) updateSettlementReceived(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if in.Received < 0 {
-		fail(w, 400, "实收金额不能为负")
+		fail(w, 400, "已收金额不能为负")
 		return
 	}
 	// 已结的不能改实收
@@ -594,14 +594,15 @@ func (s *Server) updateSettlementPayment(w http.ResponseWriter, r *http.Request)
 		fail(w, 500, err.Error())
 		return
 	}
-	res, err := tx.Exec(`UPDATE settlements SET received = ROUND(received + ?, 2) WHERE id = ? AND ROUND(received + ?, 2) >= 0`,
-		delta, sID, delta)
-	if err != nil {
+	if err := recomputeReceived(tx, sID); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		fail(w, 400, "修改后已收金额会变成负数，已取消")
+	var over int
+	_ = tx.QueryRow(`SELECT CASE WHEN received > payable + 0.005 THEN 1 ELSE 0 END FROM settlements WHERE id = ?`, sID).Scan(&over)
+	if over == 1 {
+		tx.Rollback()
+		fail(w, 400, "修改后已收金额会超过应付金额，已取消")
 		return
 	}
 	if err := tx.Commit(); err != nil {
@@ -638,6 +639,12 @@ func (s *Server) deleteSettlementPayment(w http.ResponseWriter, r *http.Request)
 		fail(w, 404, "记录不存在")
 		return
 	}
+	var cur float64
+	_ = s.db.QueryRow(`SELECT received FROM settlements WHERE id = ?`, sID).Scan(&cur)
+	if round2(cur-amount) < 0 {
+		fail(w, 400, "删除后会变成负的已收金额，已取消（可先修改记录金额）")
+		return
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		fail(w, 500, err.Error())
@@ -648,7 +655,7 @@ func (s *Server) deleteSettlementPayment(w http.ResponseWriter, r *http.Request)
 		fail(w, 500, err.Error())
 		return
 	}
-	if _, err := tx.Exec(`UPDATE settlements SET received = ROUND(received - ?, 2) WHERE id = ?`, amount, sID); err != nil {
+	if err := recomputeReceived(tx, sID); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
@@ -657,4 +664,20 @@ func (s *Server) deleteSettlementPayment(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, 200, map[string]string{"status": "ok"})
+}
+
+
+// recomputeReceived 以「已收记录」为准重算单头已收金额，避免两者漂移出现负数。
+func recomputeReceived(tx *sql.Tx, settlementID int64) error {
+	var sum float64
+	var cnt int
+	if err := tx.QueryRow(`SELECT COALESCE(SUM(amount),0), COUNT(*) FROM settlement_payments WHERE settlement_id = ?`,
+		settlementID).Scan(&sum, &cnt); err != nil {
+		return err
+	}
+	if cnt == 0 {
+		sum = 0
+	}
+	_, err := tx.Exec(`UPDATE settlements SET received = ? WHERE id = ?`, round2(sum), settlementID)
+	return err
 }

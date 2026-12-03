@@ -616,6 +616,19 @@ func migrateWorkers(d *sql.DB) error {
 			return err
 		}
 	}
+	// 历史脏数据自愈：有已收记录的结算单，单头已收按记录合计重算（防两者漂移导致负数）
+	if _, err := d.Exec(`UPDATE settlements SET received = (
+			SELECT COALESCE(SUM(sp.amount), 0) FROM settlement_payments sp WHERE sp.settlement_id = settlements.id
+		)
+		WHERE EXISTS (SELECT 1 FROM settlement_payments sp WHERE sp.settlement_id = settlements.id)
+		  AND ABS(received - (SELECT COALESCE(SUM(sp.amount), 0) FROM settlement_payments sp WHERE sp.settlement_id = settlements.id)) > 0.005`); err != nil {
+		return err
+	}
+
+	// 历史脏数据自愈：已收金额不允许为负数（曾因删除记录/旧版覆盖式输入产生）
+	if _, err := d.Exec(`UPDATE settlements SET received = 0 WHERE received < 0`); err != nil {
+		return err
+	}
 	if !wcols["settled_at"] {
 		if _, err := d.Exec(`ALTER TABLE worklogs ADD COLUMN settled_at TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err

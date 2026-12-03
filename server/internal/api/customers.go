@@ -43,6 +43,9 @@ func (s *Server) listCustomers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		x.Outstanding = round2(x.Outstanding)
+		if x.Outstanding < 0 {
+			x.Outstanding = 0
+		}
 		x.OpenPayable = round2(x.OpenPayable)
 		x.OpenReceived = round2(x.OpenReceived)
 		out = append(out, x)
