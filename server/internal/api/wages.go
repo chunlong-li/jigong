@@ -255,5 +255,6 @@ func buildWageSlipXLSX(x WageSettlement) ([]byte, error) {
 	_ = f.SetCellValue(sheet, cellName(3, row), "工人签字：")
 	applyStyle(f, sheet, cellName(1, row), cellName(4, row), styleMeta)
 
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D"}, 8, 40)
 	return xlsxBytes(f)
 }

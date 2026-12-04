@@ -104,6 +104,62 @@ func moneyCell(f *excelize.File, sheet, cell string, v float64) {
 	_ = f.SetCellValue(sheet, cell, v)
 }
 
+
+// displayWidth 估算显示宽度：中文/全角算 2，ASCII 算 1.1。
+func displayWidth(s string) float64 {
+	w := 0.0
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\r':
+			continue
+		case r > 0x2E80: // CJK、全角标点
+			w += 2
+		default:
+			w += 1.1
+		}
+	}
+	return w
+}
+
+// autoFitCols 按内容自适应列宽：跳过合并单元格（合并区的文字会误导宽度），并做上下限夹取。
+func autoFitCols(f *excelize.File, sheet string, cols []string, minW, maxW float64) {
+	rows, err := f.GetRows(sheet)
+	if err != nil {
+		return
+	}
+	merged := map[string]bool{}
+	if mcs, err := f.GetMergeCells(sheet); err == nil {
+		for _, mc := range mcs {
+			merged[mc.GetStartAxis()] = true
+		}
+	}
+	best := make([]float64, len(cols))
+	for r, row := range rows {
+		for c := range cols {
+			if c >= len(row) {
+				break
+			}
+			axis, err := excelize.CoordinatesToCellName(c+1, r+1)
+			if err != nil || merged[axis] {
+				continue
+			}
+			if w := displayWidth(row[c]); w > best[c] {
+				best[c] = w
+			}
+		}
+	}
+	for c, col := range cols {
+		w := best[c] + 2
+		if w < minW {
+			w = minW
+		}
+		if w > maxW {
+			w = maxW
+		}
+		_ = f.SetColWidth(sheet, col, col, w)
+	}
+}
+
 // buildQuotationXLSX 生成报价单。
 func buildQuotationXLSX(q Quotation) ([]byte, error) {
 	f := excelize.NewFile()
@@ -218,6 +274,7 @@ func buildQuotationXLSX(q Quotation) ([]byte, error) {
 	_ = f.SetCellValue(sheet, cellName(5, row), "客户确认（签字）：")
 	applyStyle(f, sheet, cellName(1, row), cellName(8, row), styleMeta)
 
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 42)
 	return xlsxBytes(f)
 }
 
@@ -344,6 +401,7 @@ func buildSettlementXLSX(s Settlement) ([]byte, error) {
 	_ = f.SetCellValue(sheet, cellName(5, row), "收款人（签字）：")
 	applyStyle(f, sheet, cellName(1, row), cellName(8, row), styleMeta)
 
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 42)
 	return xlsxBytes(f)
 }
 
