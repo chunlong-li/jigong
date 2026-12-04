@@ -105,17 +105,26 @@ func moneyCell(f *excelize.File, sheet, cell string, v float64) {
 }
 
 
-// displayWidth 估算显示宽度：中文/全角算 2，ASCII 算 1.1。
+// displayWidth 估算显示宽度：中文/全角/× ÷ 等符号算 2，ASCII 算 1.15，留足余量。
 func displayWidth(s string) float64 {
 	w := 0.0
 	for _, r := range s {
 		switch {
 		case r == '\n' || r == '\r':
 			continue
-		case r > 0x2E80: // CJK、全角标点
+		// 常见「宽字符」符号（Excel 里按全角渲染）
+		case r == '×' || r == '÷' || r == '－' || r == '—' || r == '…' || r == '·':
+			w += 2
+		case r >= 0x1100 && (r <= 0x115F || // 朝鲜文字母
+			(r >= 0x2E80 && r <= 0xA4CF) || // CJK 部首/汉字/日文
+			(r >= 0xAC00 && r <= 0xD7A3) || // 韩文音节
+			(r >= 0xF900 && r <= 0xFAFF) || // CJK 兼容
+			(r >= 0xFE30 && r <= 0xFE6F) || // CJK 标点
+			(r >= 0xFF00 && r <= 0xFF60) || // 全角 ASCII
+			(r >= 0xFFE0 && r <= 0xFFE6)):
 			w += 2
 		default:
-			w += 1.1
+			w += 1.15
 		}
 	}
 	return w
@@ -149,7 +158,7 @@ func autoFitCols(f *excelize.File, sheet string, cols []string, minW, maxW float
 		}
 	}
 	for c, col := range cols {
-		w := best[c] + 2
+		w := best[c] + 3
 		if w < minW {
 			w = minW
 		}
@@ -274,7 +283,7 @@ func buildQuotationXLSX(q Quotation) ([]byte, error) {
 	_ = f.SetCellValue(sheet, cellName(5, row), "客户确认（签字）：")
 	applyStyle(f, sheet, cellName(1, row), cellName(8, row), styleMeta)
 
-	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 42)
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 60)
 	return xlsxBytes(f)
 }
 
@@ -401,7 +410,7 @@ func buildSettlementXLSX(s Settlement) ([]byte, error) {
 	_ = f.SetCellValue(sheet, cellName(5, row), "收款人（签字）：")
 	applyStyle(f, sheet, cellName(1, row), cellName(8, row), styleMeta)
 
-	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 42)
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F", "G", "H"}, 6, 60)
 	return xlsxBytes(f)
 }
 
