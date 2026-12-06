@@ -199,6 +199,7 @@ export interface Settlement {
   project_name: string
   room: string
   customer_id: number
+  customer_name: string
   settle_no: string
   settle_date: string
   period_start: string

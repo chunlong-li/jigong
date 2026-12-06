@@ -17,10 +17,13 @@ func (s *Server) listSettlements(w http.ResponseWriter, r *http.Request) {
 		args = append(args, v)
 	}
 	sqlStr := `SELECT s.id, COALESCE(s.project_id,0), COALESCE(NULLIF(p.name,''), s.project_name),
+	                  COALESCE(NULLIF(c.name,''), s.payee),
 	                  s.room, COALESCE(s.customer_id,0), s.contract_type, s.settle_no, s.settle_date, s.period_start,
 	                  s.period_end, s.payee, s.title, s.work_amount, s.material_amount,
 	                  s.deduction, s.payable, s.received, s.remark, s.settled, s.settled_at, s.created_at
-	           FROM settlements s LEFT JOIN projects p ON p.id = s.project_id
+	           FROM settlements s
+	           LEFT JOIN projects p ON p.id = s.project_id
+	           LEFT JOIN customers c ON c.id = s.customer_id
 	           WHERE ` + strings.Join(where, " AND ") + `
 	           ORDER BY s.id DESC LIMIT 500`
 	rows, err := s.db.Query(sqlStr, args...)
@@ -33,7 +36,7 @@ func (s *Server) listSettlements(w http.ResponseWriter, r *http.Request) {
 	out := make([]Settlement, 0)
 	for rows.Next() {
 		var x Settlement
-		if err := rows.Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.CustomerID, &x.ContractType, &x.SettleNo, &x.SettleDate,
+		if err := rows.Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.CustomerName, &x.Room, &x.CustomerID, &x.ContractType, &x.SettleNo, &x.SettleDate,
 			&x.PeriodStart, &x.PeriodEnd, &x.Payee, &x.Title, &x.WorkAmount, &x.MaterialAmount,
 			&x.Deduction, &x.Payable, &x.Received, &x.Remark, &x.Settled, &x.SettledAt, &x.CreatedAt); err != nil {
 			fail(w, 500, err.Error())
@@ -279,11 +282,15 @@ func (s *Server) getSettlement(w http.ResponseWriter, r *http.Request) {
 func (s *Server) findSettlement(id int64) (Settlement, error) {
 	var x Settlement
 	err := s.db.QueryRow(`SELECT s.id, COALESCE(s.project_id,0),
-		COALESCE(NULLIF(p.name,''), s.project_name), s.room, COALESCE(s.customer_id,0), s.contract_type, s.settle_no, s.settle_date,
+		COALESCE(NULLIF(p.name,''), s.project_name), COALESCE(NULLIF(c.name,''), s.payee),
+		s.room, COALESCE(s.customer_id,0), s.contract_type, s.settle_no, s.settle_date,
 		s.period_start, s.period_end, s.payee, s.title, s.work_amount, s.material_amount,
 		s.deduction, s.payable, s.received, s.remark, s.settled, s.settled_at, s.created_at
-		FROM settlements s LEFT JOIN projects p ON p.id = s.project_id WHERE s.id = ?`, id).
-		Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.CustomerID, &x.ContractType, &x.SettleNo, &x.SettleDate, &x.PeriodStart,
+		FROM settlements s
+		LEFT JOIN projects p ON p.id = s.project_id
+		LEFT JOIN customers c ON c.id = s.customer_id
+		WHERE s.id = ?`, id).
+		Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.CustomerName, &x.Room, &x.CustomerID, &x.ContractType, &x.SettleNo, &x.SettleDate, &x.PeriodStart,
 			&x.PeriodEnd, &x.Payee, &x.Title, &x.WorkAmount, &x.MaterialAmount,
 			&x.Deduction, &x.Payable, &x.Received, &x.Remark, &x.Settled, &x.SettledAt, &x.CreatedAt)
 	if err != nil {

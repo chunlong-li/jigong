@@ -165,6 +165,7 @@ type Settlement struct {
 	ProjectName    string           `json:"project_name"`
 	Room           string           `json:"room"`
 	CustomerID     int64            `json:"customer_id"`
+	CustomerName   string           `json:"customer_name"`
 	SettleNo       string           `json:"settle_no"`
 	SettleDate     string           `json:"settle_date"`
 	PeriodStart    string           `json:"period_start"`

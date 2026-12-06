@@ -20,6 +20,7 @@
             </el-tag>
           </div>
           <div class="m-card-row"><span>编号</span><b>{{ row.settle_no }}</b></div>
+          <div class="m-card-row" v-if="row.customer_name"><span>客户</span><b>{{ row.customer_name }}</b></div>
           <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type || '包工包料' }}</b></div>
           <div class="m-card-row"><span>期间</span><b>{{ row.period_start || '-' }} ~ {{ row.period_end || '-' }}</b></div>
           <div class="m-card-row"><span>应付</span><b class="money">¥ {{ money(row.payable) }}</b></div>
@@ -46,6 +47,7 @@
       <el-table v-else :data="list" v-loading="loading" empty-text="还没有结算单">
         <el-table-column prop="settle_no" label="结算编号" width="150" />
         <el-table-column prop="project_name" label="项目" min-width="170" show-overflow-tooltip />
+        <el-table-column prop="customer_name" label="客户" width="130" show-overflow-tooltip />
         <el-table-column label="承包方式" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" effect="plain">{{ row.contract_type || '包工包料' }}</el-tag>
@@ -378,7 +380,7 @@
           {{ viewRow?.period_start || '-' }} 至 {{ viewRow?.period_end || '-' }}
         </el-descriptions-item>
         <el-descriptions-item label="结算日期">{{ viewRow?.settle_date }}</el-descriptions-item>
-        <el-descriptions-item label="收款方">{{ viewRow?.payee || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="客户">{{ viewRow?.customer_name || viewRow?.payee || '-' }}</el-descriptions-item>
         <el-descriptions-item label="扣款">¥ {{ money(viewRow?.deduction) }}</el-descriptions-item>
         <el-descriptions-item label="应付金额">
           <span class="money pos">¥ {{ money(viewRow?.payable) }}</span>
