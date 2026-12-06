@@ -436,6 +436,7 @@ const editingId = ref<number | null>(null)
 // 结算方式：手工 / 按报价单
 const pickerOpen = ref(false)
 const customerOptions = ref<Customer[]>([])
+const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerPick = ref('')
 const sourceMode = ref<'manual' | 'quotation'>('manual')
 const quotationId = ref<number | undefined>(undefined)
@@ -1132,11 +1133,12 @@ function exportExcel(row: Settlement) {
 
 onMounted(async () => {
   try {
-    ;[projects.value, materialPrices.value, laborPrices.value, customerOptions.value] = await Promise.all([
+    ;[projects.value, materialPrices.value, laborPrices.value, customerOptions.value, workers.value] = await Promise.all([
       api.projects(),
       api.priceItems('material'),
       api.priceItems('labor'),
       api.customers(),
+      api.workers(),
     ])
   } catch {
     /* ignore */

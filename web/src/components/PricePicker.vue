@@ -27,6 +27,13 @@
         </button>
       </div>
 
+      <div class="pk-chips">
+        <el-button size="small" type="warning" plain @click="step = 3">
+          <el-icon><Plus /></el-icon>添加工时
+        </el-button>
+        <span class="pk-lbl">按工地 + 员工记一条工时</span>
+      </div>
+
       <div class="pk-list">
         <div v-for="it in visibleItems" :key="it.key" class="pk-item">
           <div class="pk-item-main">
@@ -70,6 +77,32 @@
       </div>
     </div>
 
+    <!-- 第三步：添加工时 -->
+    <div v-else-if="step === 3" class="pk-body">
+      <el-form label-width="72px" class="pk-form">
+        <el-form-item label="工地">
+          <el-select v-model="hours.projectId" filterable clearable placeholder="选择工地（可不选）" style="width: 100%">
+            <el-option v-for="pr in projects" :key="pr.id" :label="pr.name" :value="pr.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="员工">
+          <el-select v-model="hours.workerId" filterable placeholder="选择员工" style="width: 100%">
+            <el-option v-for="w in workers" :key="w.id" :label="`${w.name}（¥${money(rateOf(w))}/天）`" :value="w.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="工数">
+          <el-input-number v-model="hours.days" :min="0" :precision="2" :step="0.5" style="width: 160px" />
+          <span class="pk-lbl" style="margin-left: 8px">天</span>
+        </el-form-item>
+        <el-form-item label="单价">
+          <el-input-number v-model="hours.price" :min="0" :precision="2" :step="10" style="width: 160px" />
+        </el-form-item>
+        <el-form-item label="金额">
+          <span class="money pos">¥ {{ money(hoursAmount) }}</span>
+        </el-form-item>
+      </el-form>
+    </div>
+
     <!-- 第二步：填明细 -->
     <div v-else class="pk-body">
       <el-form label-width="72px" class="pk-form">
@@ -108,6 +141,10 @@
           <el-button @click="close">关闭</el-button>
           <el-button @click="manual">+ 手写一行</el-button>
         </template>
+        <template v-else-if="step === 3">
+          <el-button @click="step = 1">返回</el-button>
+          <el-button type="primary" @click="confirmHours">添加</el-button>
+        </template>
         <template v-else>
           <el-button @click="back">返回</el-button>
           <el-button type="primary" @click="confirm">添加</el-button>
@@ -138,6 +175,10 @@ const props = defineProps<{
   modelValue: boolean
   materialPrices: PriceItem[]
   laborPrices: PriceItem[]
+  projects?: { id: number; name: string }[]
+  workers?: { id: number; name: string; internal_rate: number; external_rate: number }[]
+  // 取员工单价（报价单/结算单口径不同）
+  workerRate?: (w: { internal_rate: number; external_rate: number }) => number
 }>()
 
 const emit = defineEmits<{
@@ -160,6 +201,7 @@ interface Item {
 }
 
 const step = ref(1)
+const hours = reactive({ projectId: 0, workerId: 0, days: 1, price: 0 })
 const kw = ref('')
 const catFilter = ref('')
 
@@ -179,6 +221,7 @@ watch(
   (v) => {
     if (v) {
       step.value = 1
+      Object.assign(hours, { projectId: 0, workerId: 0, days: 1, price: 0 })
       kw.value = ''
       catFilter.value = ''
     }
@@ -278,6 +321,44 @@ const amount = computed(() => Number((Number(draft.quantity || 0) * Number(draft
 
 function back() {
   step.value = 1
+}
+
+const projects = computed(() => props.projects || [])
+const workers = computed(() => props.workers || [])
+
+function rateOf(w: { internal_rate: number; external_rate: number }) {
+  return props.workerRate ? props.workerRate(w) : w.external_rate || w.internal_rate || 0
+}
+
+watch(
+  () => hours.workerId,
+  (id) => {
+    const w = workers.value.find((x) => x.id === id)
+    if (w) hours.price = rateOf(w)
+  },
+)
+
+const hoursAmount = computed(() => Number((Number(hours.days || 0) * Number(hours.price || 0)).toFixed(2)))
+
+function confirmHours() {
+  const w = workers.value.find((x) => x.id === hours.workerId)
+  if (!w) {
+    ElMessage.warning('请选择员工')
+    return
+  }
+  const pr = projects.value.find((x) => x.id === hours.projectId)
+  emit('add', {
+    name: pr ? `工时/${w.name}（${pr.name}）` : `工时/${w.name}`,
+    room: '',
+    size: '',
+    unit: '天',
+    quantity: hours.days,
+    unit_price: hours.price,
+    mode: '',
+    path: [],
+  })
+  step.value = 1
+  emit('update:modelValue', false)
 }
 
 function close() {

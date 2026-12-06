@@ -261,6 +261,8 @@ const saving = ref(false)
 const dialog = ref(false)
 const editing = ref(false)
 const pickerOpen = ref(false)
+const projects = ref<{ id: number; name: string }[]>([])
+const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
 const materialPrices = ref<PriceItem[]>([])
@@ -428,9 +430,11 @@ function onContractTypeChange() {
 
 async function loadPrices() {
   try {
-    ;[materialPrices.value, laborPrices.value] = await Promise.all([
+    ;[materialPrices.value, laborPrices.value, projects.value, workers.value] = await Promise.all([
       api.priceItems('material'),
       api.priceItems('labor'),
+      api.projects(),
+      api.workers(),
     ])
   } catch {
     /* ignore */
