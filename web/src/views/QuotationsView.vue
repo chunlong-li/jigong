@@ -77,6 +77,15 @@
       </el-table>
     </div>
 
+    <PricePicker
+      v-model="pickerOpen"
+      :material-prices="materialPrices"
+      :labor-prices="laborPrices"
+      :resolve-price="(pp: PriceItem, mm: string) => priceOf(pp, mm)"
+      @add="onPicked"
+      @manual="addItem"
+    />
+
     <el-dialog v-model="dialog" :title="editing ? '编辑报价单' : '新建报价单'" width="980px" top="5vh">
       <el-form :model="form" label-width="86px">
         <el-row :gutter="12">
