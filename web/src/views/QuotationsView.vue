@@ -315,9 +315,10 @@ function catChildren(items: PriceItem[], mode: string): CascadeNode[] {
   for (const p of items) {
     const cat = p.category || '未分类'
     if (!map.has(cat)) map.set(cat, [])
+    // 只显示最后两级：分类 / 条目
     map.get(cat)!.push({
       value: p.name,
-      label: `${p.name}${p.spec ? '（' + p.spec + '）' : ''}`,
+      label: `${cat} / ${p.name}${p.spec ? '（' + p.spec + '）' : ''}`,
     })
   }
   return [...map.entries()].map(([cat, children]) => ({ value: cat, label: cat, children }))
