@@ -138,7 +138,7 @@
           <strong style="font-size: 14px">报价明细</strong>
           <div style="display: flex; gap: 8px; align-items: center">
             <span class="form-tip">可选：{{ form.contract_type }} 的施工价格</span>
-            <el-button size="small" @click="addItem">
+            <el-button size="small" type="primary" plain @click="pickerOpen = true">
               <el-icon><Plus /></el-icon>添加一行
             </el-button>
           </div>
@@ -231,6 +231,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Customer, type PriceItem, type Quotation } from '../api'
 import { money, today } from '../utils/format'
+import PricePicker, { type PickedRow } from '../components/PricePicker.vue'
 import { useIsMobile } from '../composables/useIsMobile'
 
 const isMobile = useIsMobile()
@@ -251,6 +252,7 @@ const loading = ref(false)
 const saving = ref(false)
 const dialog = ref(false)
 const editing = ref(false)
+const pickerOpen = ref(false)
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
 const materialPrices = ref<PriceItem[]>([])
@@ -490,6 +492,20 @@ async function openEdit(row: Quotation) {
   } catch (e: any) {
     ElMessage.error(e.message)
   }
+}
+
+// 从价格选择器带回来的明细
+function onPicked(row: PickedRow) {
+  form.items.push({
+    room: row.room,
+    name: row.name,
+    spec: row.size,
+    unit: row.unit,
+    mode: row.mode,
+    path: row.path,
+    quantity: row.quantity,
+    unit_price: row.unit_price,
+  })
 }
 
 function addItem() {

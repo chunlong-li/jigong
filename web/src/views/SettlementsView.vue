@@ -204,9 +204,10 @@
                 按日期明细
               </el-button>
             </template>
-            <el-button size="small" @click="addItem">
-              <el-icon><Plus /></el-icon>手动加一行
+            <el-button size="small" type="primary" plain @click="pickerOpen = true">
+              <el-icon><Plus /></el-icon>添加一行
             </el-button>
+            <el-button size="small" @click="addItem">手写一行</el-button>
           </div>
         </div>
 
@@ -397,6 +398,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Customer, type PriceItem, type Project, type Quotation, type Settlement } from '../api'
 import { money, monthStart, today } from '../utils/format'
+import PricePicker, { type PickedRow } from '../components/PricePicker.vue'
 import { useIsMobile } from '../composables/useIsMobile'
 
 const isMobile = useIsMobile()
@@ -424,6 +426,7 @@ const viewDialog = ref(false)
 const viewRow = ref<Settlement | null>(null)
 const editingId = ref<number | null>(null)
 // 结算方式：手工 / 按报价单
+const pickerOpen = ref(false)
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
 const sourceMode = ref<'manual' | 'quotation'>('manual')
@@ -928,6 +931,19 @@ function onCustomerChange(v: string) {
   form.payee = name
   const hit = customerOptions.value.find((c) => c.name === name)
   form.customer_id = hit ? hit.id : 0
+}
+
+function onPicked(row: PickedRow) {
+  form.items.push({
+    room: row.room,
+    name: row.name,
+    size: row.size,
+    unit: row.unit,
+    mode: row.mode,
+    path: row.path,
+    quantity: row.quantity,
+    unit_price: row.unit_price,
+  })
 }
 
 function addItem() {
