@@ -240,6 +240,7 @@ interface ItemRow {
   name: string
   spec: string
   unit: string
+  mode: string
   quantity: number
   unit_price: number
   path: string[]
@@ -253,8 +254,7 @@ const editing = ref(false)
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
 const materialPrices = ref<PriceItem[]>([])
-const laborAll = ref<PriceItem[]>([])
-const laborOnly = ref<PriceItem[]>([])
+const laborPrices = ref<PriceItem[]>([])
 
 const form = reactive<Partial<Quotation> & { items: ItemRow[] }>({
   project_id: 0,
@@ -272,44 +272,55 @@ const form = reactive<Partial<Quotation> & { items: ItemRow[] }>({
 // 三套价目：材料 / 包工包料 / 包工；第一级在级联里显示，但名称只记「分类/条目」
 const priceSources = computed(() => [
   { key: 'material', label: '材料', items: materialPrices.value },
-  { key: 'labor_all', label: '包工包料', items: laborAll.value },
-  { key: 'labor_only', label: '包工', items: laborOnly.value },
+  { key: 'labor', label: '施工', items: laborPrices.value },
 ])
 
-function priceOf(p: PriceItem, kind: string): number {
-  if (kind === 'material') return p.price
-  // 同行报价取 price，客户报价取 client_price（没填就退回 price）
-  if (form.quote_type === '同行报价') return p.price
-  return p.client_price || p.price
+function priceOf(p: PriceItem, mode: string): number {
+  if (mode === 'material') return p.price
+  const peer = form.quote_type === '同行报价'
+  if (mode === 'only') return peer ? p.price_only || 0 : p.client_price_only || p.price_only || 0
+  return peer ? p.price : p.client_price || p.price
 }
 
-const cascaderOptions = computed(() =>
-  priceSources.value.map((src) => {
-    const map = new Map<string, { value: string; label: string }[]>()
-    for (const p of src.items) {
-      const cat = p.category || '未分类'
-      if (!map.has(cat)) map.set(cat, [])
-      map.get(cat)!.push({
-        value: p.name,
-        label: `${p.name}${p.spec ? '（' + p.spec + '）' : ''}`,
-      })
-    }
-    return {
-      value: src.key,
-      label: src.label,
-      children: [...map.entries()].map(([cat, children]) => ({ value: cat, label: cat, children })),
-    }
-  }),
-)
+interface CascadeNode {
+  value: string
+  label: string
+  children?: CascadeNode[]
+}
 
-// 由「分类/条目」反查它属于哪套价目（用于编辑回填级联路径）
-function pathOf(name: string): string[] {
+function catChildren(items: PriceItem[], mode: string): CascadeNode[] {
+  const map = new Map<string, CascadeNode[]>()
+  for (const p of items) {
+    const cat = p.category || '未分类'
+    if (!map.has(cat)) map.set(cat, [])
+    map.get(cat)!.push({
+      value: p.name,
+      label: `${p.name}${p.spec ? '（' + p.spec + '）' : ''}`,
+    })
+  }
+  return [...map.entries()].map(([cat, children]) => ({ value: cat, label: cat, children }))
+}
+
+const cascaderOptions = computed<CascadeNode[]>(() => [
+  { value: 'material', label: '材料', children: catChildren(materialPrices.value, 'material') },
+  {
+    value: 'labor',
+    label: '施工',
+    children: [
+      { value: 'all', label: '包工包料', children: catChildren(laborPrices.value, 'all') },
+      { value: 'only', label: '包工', children: catChildren(laborPrices.value, 'only') },
+    ],
+  },
+])
+
+// 由「分类/条目」+ price_mode 还原级联路径
+function pathOf(name: string, mode?: string): string[] {
   if (!name.includes('/')) return []
   const [cat, nm] = name.split('/')
-  for (const src of priceSources.value) {
-    const hit = src.items.find((p) => (p.category || '未分类') === cat && p.name === nm)
-    if (hit) return [src.key, cat, nm]
-  }
+  const hitMat = materialPrices.value.find((p) => (p.category || '未分类') === cat && p.name === nm)
+  if (hitMat) return ['material', cat, nm]
+  const hitLabor = laborPrices.value.find((p) => (p.category || '未分类') === cat && p.name === nm)
+  if (hitLabor) return ['labor', mode === 'only' ? 'only' : 'all', cat, nm]
   return []
 }
 
@@ -348,28 +359,50 @@ function onSizeChange(row: ItemRow) {
 }
 
 function onPickItem(row: ItemRow, val: string[] | null) {
-  if (!val || val.length < 3) {
+  if (!val || val.length < 2) {
     row.name = ''
+    row.mode = ''
     return
   }
-  const [kind, cat, name] = val
-  const src = priceSources.value.find((s2) => s2.key === kind)
-  const p = src?.items.find((x) => (x.category || '未分类') === cat && x.name === name)
+  if (val[0] === 'material') {
+    if (val.length < 3) return
+    const [, cat, name] = val
+    const p = materialPrices.value.find((x) => (x.category || '未分类') === cat && x.name === name)
+    if (!p) return
+    row.name = `${cat}/${p.name}`
+    row.spec = p.spec
+    row.unit = p.unit
+    row.mode = 'material'
+    row.unit_price = priceOf(p, 'material')
+    return
+  }
+  // 施工：labor / all|only / 分类 / 条目
+  if (val.length < 4) return
+  const [, mode, cat, name] = val
+  const p = laborPrices.value.find((x) => (x.category || '未分类') === cat && x.name === name)
   if (!p) return
   row.name = `${cat}/${p.name}`
   row.spec = p.spec
   row.unit = p.unit
-  row.unit_price = priceOf(p, kind)
+  row.mode = mode
+  row.unit_price = priceOf(p, mode)
 }
 
 function onQuoteTypeChange() {
   // 切换报价类型后，已选条目按新口径重算单价（材料价不受影响）
   for (const it of form.items) {
-    if (!it.path || it.path.length < 3) continue
-    const [kind, cat, name] = it.path
-    const src = priceSources.value.find((s2) => s2.key === kind)
-    const p = src?.items.find((x) => (x.category || '未分类') === cat && x.name === name)
-    if (p) it.unit_price = priceOf(p, kind)
+    if (!it.mode || !it.path || it.path.length < 3) continue
+    if (it.mode === 'material') {
+      const cat = it.path[1]
+      const nm = it.path[2]
+      const p = materialPrices.value.find((x) => (x.category || '未分类') === cat && x.name === nm)
+      if (p) it.unit_price = priceOf(p, 'material')
+      continue
+    }
+    const cat = it.path[2]
+    const nm = it.path[3]
+    const p = laborPrices.value.find((x) => (x.category || '未分类') === cat && x.name === nm)
+    if (p) it.unit_price = priceOf(p, it.mode)
   }
 }
 
@@ -385,10 +418,9 @@ function onContractTypeChange() {
 
 async function loadPrices() {
   try {
-    ;[materialPrices.value, laborAll.value, laborOnly.value] = await Promise.all([
+    ;[materialPrices.value, laborPrices.value] = await Promise.all([
       api.priceItems('material'),
-      api.priceItems('labor_all'),
-      api.priceItems('labor_only'),
+      api.priceItems('labor'),
     ])
   } catch {
     /* ignore */
@@ -446,9 +478,11 @@ async function openEdit(row: Quotation) {
         name: it.name,
         spec: it.spec,
         unit: it.unit,
+        price_mode: it.mode || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
-        path: pathOf(it.name),
+        path: pathOf(it.name, it.price_mode),
+        mode: it.price_mode || (it.name.includes('/') ? 'material' : ''),
       })),
     })
     customerPick.value = full.client || ''
@@ -489,6 +523,7 @@ async function save() {
         name: it.name,
         spec: it.spec,
         unit: it.unit,
+        price_mode: it.mode || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
         amount: Number((Number(it.quantity || 0) * Number(it.unit_price || 0)).toFixed(2)),

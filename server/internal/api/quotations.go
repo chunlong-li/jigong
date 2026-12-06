@@ -51,7 +51,7 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) loadQuotationItems(id int64) ([]QuotationItem, error) {
-	rows, err := s.db.Query(`SELECT id, room, name, spec, unit, quantity, unit_price, amount, sort_order
+	rows, err := s.db.Query(`SELECT id, room, name, spec, unit, price_mode, quantity, unit_price, amount, sort_order
 		FROM quotation_items WHERE quotation_id = ? ORDER BY sort_order, id`, id)
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func (s *Server) loadQuotationItems(id int64) ([]QuotationItem, error) {
 	items := make([]QuotationItem, 0)
 	for rows.Next() {
 		var it QuotationItem
-		if err := rows.Scan(&it.ID, &it.Room, &it.Name, &it.Spec, &it.Unit, &it.Quantity,
+		if err := rows.Scan(&it.ID, &it.Room, &it.Name, &it.Spec, &it.Unit, &it.PriceMode, &it.Quantity,
 			&it.UnitPrice, &it.Amount, &it.SortOrder); err != nil {
 			return nil, err
 		}
@@ -143,9 +143,9 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, it := range x.Items {
 		if _, err := tx.Exec(`INSERT INTO quotation_items
-			(quotation_id, room, name, spec, unit, quantity, unit_price, amount, sort_order)
-			VALUES (?,?,?,?,?,?,?,?,?)`,
-			x.ID, it.Room, it.Name, it.Spec, it.Unit, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
+			(quotation_id, room, name, spec, unit, price_mode, quantity, unit_price, amount, sort_order)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			x.ID, it.Room, it.Name, it.Spec, it.Unit, it.PriceMode, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -239,9 +239,9 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, it := range x.Items {
 		if _, err := tx.Exec(`INSERT INTO quotation_items
-			(quotation_id, room, name, spec, unit, quantity, unit_price, amount, sort_order)
-			VALUES (?,?,?,?,?,?,?,?,?)`,
-			id, it.Room, it.Name, it.Spec, it.Unit, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
+			(quotation_id, room, name, spec, unit, price_mode, quantity, unit_price, amount, sort_order)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			id, it.Room, it.Name, it.Spec, it.Unit, it.PriceMode, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}

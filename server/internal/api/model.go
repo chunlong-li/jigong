@@ -66,6 +66,8 @@ type PriceItem struct {
 	Unit      string  `json:"unit"`
 	Price     float64 `json:"price"`
 	ClientPrice float64 `json:"client_price"`
+	PriceOnly float64 `json:"price_only"`
+	ClientPriceOnly float64 `json:"client_price_only"`
 	Remark    string  `json:"remark"`
 	CreatedAt string  `json:"created_at"`
 }
@@ -92,6 +94,7 @@ type QuotationItem struct {
 	Name       string  `json:"name"`
 	Spec       string  `json:"spec"`
 	Unit       string  `json:"unit"`
+	PriceMode  string  `json:"price_mode"`
 	Quantity   float64 `json:"quantity"`
 	UnitPrice  float64 `json:"unit_price"`
 	Amount     float64 `json:"amount"`
@@ -149,6 +152,7 @@ type SettlementItem struct {
 	Name      string  `json:"name"`
 	Spec      string  `json:"spec"`
 	Unit      string  `json:"unit"`
+	PriceMode string  `json:"price_mode"`
 	Quantity  float64 `json:"quantity"`
 	UnitPrice float64 `json:"unit_price"`
 	Amount    float64 `json:"amount"`

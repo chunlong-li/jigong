@@ -16,8 +16,7 @@
     <div class="toolbar">
       <el-radio-group v-model="kind" @change="onKindChange">
         <el-radio-button value="material">材料价格</el-radio-button>
-        <el-radio-button value="labor_all">施工价格（包工包料）</el-radio-button>
-        <el-radio-button value="labor_only">施工价格（包工）</el-radio-button>
+        <el-radio-button value="labor">施工价格</el-radio-button>
       </el-radio-group>
       <el-select v-model="categoryFilter" placeholder="全部分类" clearable style="width: 160px" @change="load">
         <el-option v-for="c in categoryNames" :key="c" :label="c" :value="c" />
@@ -42,11 +41,17 @@
           <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
         </el-table-column>
         <template v-else>
-          <el-table-column label="同行价格" width="120" align="right">
+          <el-table-column label="包工包料·同行" width="130" align="right">
             <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
           </el-table-column>
-          <el-table-column label="客户价格" width="120" align="right">
+          <el-table-column label="包工包料·客户" width="130" align="right">
             <template #default="{ row }"><span class="money pos">{{ money(row.client_price) }}</span></template>
+          </el-table-column>
+          <el-table-column label="包工·同行" width="120" align="right">
+            <template #default="{ row }"><span class="money">{{ money(row.price_only) }}</span></template>
+          </el-table-column>
+          <el-table-column label="包工·客户" width="120" align="right">
+            <template #default="{ row }"><span class="money pos">{{ money(row.client_price_only) }}</span></template>
           </el-table-column>
         </template>
         <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
@@ -89,13 +94,23 @@
           </el-form-item>
         </template>
         <template v-else>
+          <el-divider content-position="left">包工包料价格</el-divider>
           <el-form-item label="同行价格">
             <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 100%" />
-            <div class="form-tip">报给同行 / 合作方的价格</div>
+            <div class="form-tip">包工包料 · 报给同行 / 合作方</div>
           </el-form-item>
           <el-form-item label="客户价格">
             <el-input-number v-model="form.client_price" :min="0" :precision="2" :step="10" style="width: 100%" />
-            <div class="form-tip">报给客户的价格</div>
+            <div class="form-tip">包工包料 · 报给客户</div>
+          </el-form-item>
+          <el-divider content-position="left">包工价格</el-divider>
+          <el-form-item label="同行价格">
+            <el-input-number v-model="form.price_only" :min="0" :precision="2" :step="10" style="width: 100%" />
+            <div class="form-tip">只包工 · 报给同行 / 合作方</div>
+          </el-form-item>
+          <el-form-item label="客户价格">
+            <el-input-number v-model="form.client_price_only" :min="0" :precision="2" :step="10" style="width: 100%" />
+            <div class="form-tip">只包工 · 报给客户</div>
           </el-form-item>
         </template>
         <el-form-item label="备注">
@@ -114,8 +129,7 @@
         <el-form-item label="价目类型">
           <el-radio-group v-model="catKind" @change="onCatKindChange">
             <el-radio-button value="material">材料价格</el-radio-button>
-            <el-radio-button value="labor_all">施工价格（包工包料）</el-radio-button>
-            <el-radio-button value="labor_only">施工价格（包工）</el-radio-button>
+            <el-radio-button value="labor">施工价格</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="分类">
@@ -143,7 +157,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type PriceCategory, type PriceItem } from '../api'
 import { money } from '../utils/format'
 
-const kind = ref<'material' | 'labor_all' | 'labor_only'>('material')
+const kind = ref<'material' | 'labor'>('material')
 const list = ref<PriceItem[]>([])
 const loading = ref(false)
 const saving = ref(false)
@@ -153,7 +167,7 @@ const keyword = ref('')
 const categoryFilter = ref('')
 const categories = ref<PriceCategory[]>([])
 const catEditDialog = ref(false)
-const catKind = ref<'material' | 'labor_all' | 'labor_only'>('material')
+const catKind = ref<'material' | 'labor'>('material')
 const catList = ref<PriceCategory[]>([])
 const catName = ref('')
 const catEditingId = ref<number>(0)
@@ -167,12 +181,14 @@ const form = reactive<Partial<PriceItem>>({
   unit: '',
   price: 0,
   client_price: 0,
+  price_only: 0,
+  client_price_only: 0,
   remark: '',
 })
 
 const kindLabel = computed(
   () =>
-    ({ material: '材料价格', labor_all: '施工价格（包工包料）', labor_only: '施工价格（包工）' } as Record<string, string>)[
+    ({ material: '材料价格', labor: '施工价格' } as Record<string, string>)[
       kind.value
     ],
 )

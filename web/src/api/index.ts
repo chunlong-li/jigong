@@ -74,13 +74,19 @@ export interface PriceCategory {
 
 export interface PriceItem {
   id: number
-  kind: 'material' | 'labor_all' | 'labor_only'
+  kind: 'material' | 'labor'
   category: string
   name: string
   spec: string
   unit: string
+  /** 包工包料·同行价 */
   price: number
+  /** 包工包料·客户价 */
   client_price: number
+  /** 包工·同行价 */
+  price_only: number
+  /** 包工·客户价 */
+  client_price_only: number
   remark: string
   created_at: string
 }
@@ -143,6 +149,7 @@ export interface QuotationItem {
   name: string
   spec: string
   unit: string
+  price_mode?: string
   quantity: number
   unit_price: number
   amount: number
@@ -179,6 +186,7 @@ export interface SettlementItem {
   name: string
   spec: string
   unit: string
+  price_mode?: string
   quantity: number
   unit_price: number
   amount: number

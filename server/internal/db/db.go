@@ -143,6 +143,8 @@ CREATE TABLE IF NOT EXISTS price_items (
 	unit       TEXT NOT NULL DEFAULT '',
 	price      REAL NOT NULL DEFAULT 0,
 	client_price REAL NOT NULL DEFAULT 0,
+	price_only REAL NOT NULL DEFAULT 0,
+	client_price_only REAL NOT NULL DEFAULT 0,
 	remark     TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL
 );
@@ -287,14 +289,34 @@ func Migrate(d *sql.DB) error {
 		WHERE category <> '' GROUP BY kind, category`); err != nil {
 		return err
 	}
-	// 施工价格拆成「包工包料 / 包工」两类，老数据归到包工包料
-	if _, err := d.Exec(`UPDATE price_items SET kind='labor_all' WHERE kind='labor'`); err != nil {
-		return err
-	}
 	pcols2, err := tableColumns(d, "price_items")
 	if err != nil {
 		return err
 	}
+	// 施工价格合并：包工包料 / 包工 合成一类，每条同时带「包工包料价」和「包工价」
+	if !pcols2["price_only"] {
+		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN price_only REAL NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if !pcols2["client_price_only"] {
+		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN client_price_only REAL NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if err := migrateLaborKinds(d); err != nil {
+		return err
+	}
+	qiCols, err := tableColumns(d, "quotation_items")
+	if err != nil {
+		return err
+	}
+	if !qiCols["price_mode"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN price_mode TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+
 	qcols, err := tableColumns(d, "quotations")
 	if err != nil {
 		return err
@@ -601,6 +623,11 @@ func migrateWorkers(d *sql.DB) error {
 			return err
 		}
 	}
+	if !scols["price_mode"] {
+		if _, err := d.Exec(`ALTER TABLE settlement_items ADD COLUMN price_mode TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	if !scols["spec"] {
 		if _, err := d.Exec(`ALTER TABLE settlement_items ADD COLUMN spec TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
@@ -633,6 +660,63 @@ func migrateWorkers(d *sql.DB) error {
 		if _, err := d.Exec(`ALTER TABLE worklogs ADD COLUMN settled_at TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// migrateLaborKinds 把 labor_all / labor_only 合并成 labor：
+//   - 包工行的价格搬进 price_only / client_price_only
+//   - 同名同分类的包工行合并进包工包料行后删除
+//   - 剩下的包工行转成 labor（包工包料价留空）
+func migrateLaborKinds(d *sql.DB) error {
+	var n int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM price_items WHERE kind IN ('labor_all','labor_only')`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return nil
+	}
+	// 1) 包工价先存起来
+	if _, err := d.Exec(`UPDATE price_items SET price_only = price, client_price_only = client_price WHERE kind = 'labor_only'`); err != nil {
+		return err
+	}
+	// 2) 同名同分类的包工行：把包工价并到包工包料行，然后删掉
+	if _, err := d.Exec(`UPDATE price_items AS a SET
+			price_only = COALESCE((SELECT b.price FROM price_items b
+				WHERE b.kind='labor_only' AND b.category=a.category AND b.name=a.name
+				ORDER BY b.id LIMIT 1), a.price_only),
+			client_price_only = COALESCE((SELECT b.client_price FROM price_items b
+				WHERE b.kind='labor_only' AND b.category=a.category AND b.name=a.name
+				ORDER BY b.id LIMIT 1), a.client_price_only)
+		WHERE a.kind='labor_all'
+		  AND EXISTS (SELECT 1 FROM price_items b
+				WHERE b.kind='labor_only' AND b.category=a.category AND b.name=a.name)`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`DELETE FROM price_items WHERE kind='labor_only'
+		AND EXISTS (SELECT 1 FROM price_items b WHERE b.kind='labor_all'
+			AND b.category=price_items.category AND b.name=price_items.name)`); err != nil {
+		return err
+	}
+	// 3) 剩下的包工行转 labor（包工包料价清零）
+	if _, err := d.Exec(`UPDATE price_items SET kind='labor', price=0, client_price=0 WHERE kind='labor_only'`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`UPDATE price_items SET kind='labor' WHERE kind='labor_all'`); err != nil {
+		return err
+	}
+	// 4) 分类表同步：把 labor_all / labor_only 的分类并到 labor
+	if _, err := d.Exec(`INSERT OR IGNORE INTO price_categories (kind, name, created_at)
+		SELECT 'labor', name, created_at FROM price_categories WHERE kind IN ('labor_all','labor_only')`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`DELETE FROM price_categories WHERE kind IN ('labor_all','labor_only')`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`INSERT OR IGNORE INTO price_categories (kind, name, created_at)
+		SELECT DISTINCT kind, category, datetime('now','localtime') FROM price_items
+		WHERE category <> ''`); err != nil {
+		return err
 	}
 	return nil
 }
