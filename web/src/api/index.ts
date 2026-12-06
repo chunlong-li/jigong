@@ -288,6 +288,10 @@ export const api = {
 
   summary: () => get<Summary>('/api/summary'),
 
+  projectWorklogWorkers: (id: number) =>
+    get<{ id: number; name: string; internal_rate: number; external_rate: number; days: number; hours: number }[]>(
+      `/api/projects/${id}/worklog-workers`,
+    ),
   projects: (params: Record<string, string> = {}) => {
     const qs = new URLSearchParams(params).toString()
     return get<Project[]>(`/api/projects${qs ? `?${qs}` : ''}`)
