@@ -50,26 +50,34 @@
               <span class="pk-unit">{{ it.unit || '' }}</span>
             </div>
           </div>
-          <div class="pk-prices">
-            <button
-              v-if="it.onlyPrice > 0"
-              type="button"
-              class="pk-price pk-price-only"
-              @click="pick(it, 'only')"
-            >
-              包工 ¥{{ money(it.onlyPrice) }}
-            </button>
-            <button
-              v-if="it.allPrice > 0"
-              type="button"
-              class="pk-price pk-price-all"
-              @click="pick(it, 'all')"
-            >
-              含料 ¥{{ money(it.allPrice) }}
-            </button>
-            <button v-if="it.onlyPrice <= 0 && it.allPrice <= 0" type="button" class="pk-price" @click="pick(it, 'all')">
-              添加
-            </button>
+          <div v-if="it.kind === 'labor'" class="pk-prices">
+            <div class="pk-line">
+              <span class="pk-lbl">同行报价</span>
+              <button v-if="it.peerOnly > 0" type="button" class="pk-btn" @click="pick(it, 'only', it.peerOnly)">
+                包工 {{ money(it.peerOnly) }}
+              </button>
+              <button v-if="it.peerAll > 0" type="button" class="pk-btn" @click="pick(it, 'all', it.peerAll)">
+                包料 {{ money(it.peerAll) }}
+              </button>
+            </div>
+            <div class="pk-line">
+              <span class="pk-lbl">客户报价</span>
+              <button v-if="it.clientOnly > 0" type="button" class="pk-btn pk-btn-client" @click="pick(it, 'only', it.clientOnly)">
+                包工 {{ money(it.clientOnly) }}
+              </button>
+              <button v-if="it.clientAll > 0" type="button" class="pk-btn pk-btn-client" @click="pick(it, 'all', it.clientAll)">
+                包料 {{ money(it.clientAll) }}
+              </button>
+            </div>
+          </div>
+          <div v-else class="pk-prices">
+            <div class="pk-line">
+              <span class="pk-lbl">单价</span>
+              <button v-if="it.peerAll > 0" type="button" class="pk-btn" @click="pick(it, 'material', it.peerAll)">
+                {{ money(it.peerAll) }}
+              </button>
+              <span v-else class="pk-lbl">未定价</span>
+            </div>
           </div>
         </div>
         <div v-if="!visibleItems.length" class="pk-empty">没有匹配的项目，可点下方「手写一行」</div>
@@ -144,8 +152,6 @@ const props = defineProps<{
   modelValue: boolean
   materialPrices: PriceItem[]
   laborPrices: PriceItem[]
-  // 由外层决定取哪个价（客户价/同行价/对外/内部）
-  resolvePrice: (p: PriceItem, mode: 'material' | 'all' | 'only') => number
 }>()
 
 const emit = defineEmits<{
@@ -161,8 +167,10 @@ interface Item {
   unit: string
   spec: string
   kind: 'material' | 'labor'
-  onlyPrice: number
-  allPrice: number
+  peerOnly: number
+  peerAll: number
+  clientOnly: number
+  clientAll: number
 }
 
 const step = ref(1)
@@ -208,8 +216,10 @@ const allItems = computed<Item[]>(() => {
       unit: p.unit,
       spec: p.spec,
       kind: 'labor',
-      onlyPrice: props.resolvePrice(p, 'only'),
-      allPrice: props.resolvePrice(p, 'all'),
+      peerOnly: p.price_only || 0,
+      peerAll: p.price || 0,
+      clientOnly: p.client_price_only || 0,
+      clientAll: p.client_price || 0,
     })
   }
   for (const p of props.materialPrices) {
@@ -220,8 +230,10 @@ const allItems = computed<Item[]>(() => {
       unit: p.unit,
       spec: p.spec,
       kind: 'material',
-      onlyPrice: 0,
-      allPrice: props.resolvePrice(p, 'material'),
+      peerOnly: 0,
+      peerAll: p.price || 0,
+      clientOnly: 0,
+      clientAll: 0,
     })
   }
   return out
@@ -242,16 +254,15 @@ const visibleItems = computed(() => {
   return allItems.value.filter((it) => {
     if (k && !it.name.includes(k) && !it.spec.includes(k)) return false
     if (catFilter.value && (it.category || '未分类') !== catFilter.value) return false
-    if (modeFilter.value === 'only' && it.onlyPrice <= 0) return false
-    if (modeFilter.value === 'all' && it.allPrice <= 0) return false
+    if (modeFilter.value === 'only' && it.peerOnly <= 0 && it.clientOnly <= 0) return false
+    if (modeFilter.value === 'all' && it.peerAll <= 0 && it.clientAll <= 0) return false
     return true
   })
 })
 
-function pick(it: Item, mode: 'all' | 'only') {
-  const price = mode === 'only' ? it.onlyPrice : it.allPrice
+function pick(it: Item, mode: 'all' | 'only' | 'material', price: number) {
   draft.name = `${it.category || '未分类'}/${it.name}`
-  draft.mode = it.kind === 'material' ? 'material' : mode
+  draft.mode = mode
   draft.unit = it.unit
   draft.size = ''
   draft.quantity = 1
@@ -386,8 +397,39 @@ function confirm() {
 }
 .pk-prices {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   flex-shrink: 0;
+}
+.pk-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.pk-lbl {
+  font-size: 11px;
+  color: #b1b3b8;
+  white-space: nowrap;
+}
+.pk-btn {
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid #e6c9a8;
+  background: #fdf8f2;
+  color: #a06b2c;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.pk-btn-client {
+  border-color: #bfe0d3;
+  background: #f2faf6;
+  color: #2f7d5f;
+}
+.pk-btn:hover {
+  filter: brightness(0.97);
 }
 .pk-price {
   border-radius: 8px;

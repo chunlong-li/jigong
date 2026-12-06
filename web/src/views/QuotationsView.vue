@@ -81,7 +81,6 @@
       v-model="pickerOpen"
       :material-prices="materialPrices"
       :labor-prices="laborPrices"
-      :resolve-price="(pp: PriceItem, mm: string) => priceOf(pp, mm)"
       @add="onPicked"
       @manual="addItem"
     />
