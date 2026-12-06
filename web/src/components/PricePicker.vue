@@ -27,20 +27,6 @@
         </button>
       </div>
 
-      <div class="pk-chips pk-modeline">
-        <span class="pk-label">计价</span>
-        <button
-          v-for="m in modelFilters"
-          :key="m.value"
-          type="button"
-          class="pk-chip"
-          :class="{ active: modeFilter === m.value }"
-          @click="modeFilter = m.value"
-        >
-          {{ m.label }}
-        </button>
-      </div>
-
       <div class="pk-list">
         <div v-for="it in visibleItems" :key="it.key" class="pk-item">
           <div class="pk-item-main">
@@ -176,12 +162,6 @@ interface Item {
 const step = ref(1)
 const kw = ref('')
 const catFilter = ref('')
-const modeFilter = ref<'unlimited' | 'only' | 'all'>('unlimited')
-const modelFilters = [
-  { value: 'unlimited' as const, label: '不限' },
-  { value: 'only' as const, label: '包工' },
-  { value: 'all' as const, label: '包工包料' },
-]
 
 const draft = reactive<PickedRow>({
   name: '',
@@ -201,7 +181,6 @@ watch(
       step.value = 1
       kw.value = ''
       catFilter.value = ''
-      modeFilter.value = 'unlimited'
     }
   },
 )
@@ -254,8 +233,6 @@ const visibleItems = computed(() => {
   return allItems.value.filter((it) => {
     if (k && !it.name.includes(k) && !it.spec.includes(k)) return false
     if (catFilter.value && (it.category || '未分类') !== catFilter.value) return false
-    if (modeFilter.value === 'only' && it.peerOnly <= 0 && it.clientOnly <= 0) return false
-    if (modeFilter.value === 'all' && it.peerAll <= 0 && it.clientAll <= 0) return false
     return true
   })
 })
@@ -336,11 +313,6 @@ function confirm() {
   flex-wrap: wrap;
   margin-bottom: 10px;
   align-items: center;
-}
-.pk-label {
-  font-size: 13px;
-  color: #909399;
-  margin-right: 2px;
 }
 .pk-chip {
   border: 1px solid #e4e7ed;
