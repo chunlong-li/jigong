@@ -81,18 +81,50 @@
     <div v-else-if="step === 3" class="pk-body">
       <el-form label-width="72px" class="pk-form">
         <el-form-item label="工地">
-          <el-select v-model="hours.projectId" filterable clearable placeholder="选择工地（可不选）" style="width: 100%">
+          <el-radio-group v-model="hours.projectMode" @change="onProjectMode">
+            <el-radio-button value="existing">选择项目</el-radio-button>
+            <el-radio-button value="custom">自行填写</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item v-if="hours.projectMode === 'existing'" label="项目">
+          <el-select
+            v-model="hours.projectId"
+            filterable
+            placeholder="选择工地项目"
+            style="width: 100%"
+            @change="onProjectChange"
+          >
             <el-option v-for="pr in projects" :key="pr.id" :label="pr.name" :value="pr.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="员工">
-          <el-select v-model="hours.workerId" filterable placeholder="选择员工" style="width: 100%">
-            <el-option v-for="w in workers" :key="w.id" :label="`${w.name}（¥${money(rateOf(w))}/天）`" :value="w.id" />
-          </el-select>
+        <el-form-item v-else label="项目名">
+          <el-input v-model="hours.projectName" placeholder="手写工地项目名称" />
         </el-form-item>
-        <el-form-item label="工数">
+
+        <el-form-item label="员工">
+          <el-select
+            v-if="hours.projectMode === 'existing'"
+            v-model="hours.workerId"
+            filterable
+            :loading="loadingWorkers"
+            :placeholder="hours.projectId ? (projectWorkers.length ? '选择员工' : '该项目还没有记工') : '请先选项目'"
+            style="width: 100%"
+            @change="onWorkerChange"
+          >
+            <el-option
+              v-for="w in projectWorkers"
+              :key="w.id"
+              :label="`${w.name}（记工 ${w.days} 天）`"
+              :value="w.id"
+            />
+          </el-select>
+          <el-input v-else v-model="hours.workerName" placeholder="手写员工姓名" />
+        </el-form-item>
+
+        <el-form-item label="工时">
           <el-input-number v-model="hours.days" :min="0" :precision="2" :step="0.5" style="width: 160px" />
-          <span class="pk-lbl" style="margin-left: 8px">天</span>
+          <span class="pk-lbl" style="margin-left: 8px">天（直接填数字，如 3、5.5）</span>
         </el-form-item>
         <el-form-item label="单价">
           <el-input-number v-model="hours.price" :min="0" :precision="2" :step="10" style="width: 160px" />
@@ -158,7 +190,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { money } from '../utils/format'
-import type { PriceItem } from '../api'
+import { api, type PriceItem } from '../api'
 
 export interface PickedRow {
   name: string
@@ -201,7 +233,17 @@ interface Item {
 }
 
 const step = ref(1)
-const hours = reactive({ projectId: 0, workerId: 0, days: 1, price: 0 })
+const hours = reactive({
+  projectMode: 'existing' as 'existing' | 'custom',
+  projectId: 0,
+  projectName: '',
+  workerId: 0,
+  workerName: '',
+  days: 1,
+  price: 0,
+})
+const projectWorkers = ref<{ id: number; name: string; internal_rate: number; external_rate: number; days: number }[]>([])
+const loadingWorkers = ref(false)
 const kw = ref('')
 const catFilter = ref('')
 
@@ -221,7 +263,16 @@ watch(
   (v) => {
     if (v) {
       step.value = 1
-      Object.assign(hours, { projectId: 0, workerId: 0, days: 1, price: 0 })
+      Object.assign(hours, {
+        projectMode: 'existing',
+        projectId: 0,
+        projectName: '',
+        workerId: 0,
+        workerName: '',
+        days: 1,
+        price: 0,
+      })
+      projectWorkers.value = []
       kw.value = ''
       catFilter.value = ''
     }
@@ -330,25 +381,68 @@ function rateOf(w: { internal_rate: number; external_rate: number }) {
   return props.workerRate ? props.workerRate(w) : w.external_rate || w.internal_rate || 0
 }
 
-watch(
-  () => hours.workerId,
-  (id) => {
-    const w = workers.value.find((x) => x.id === id)
-    if (w) hours.price = rateOf(w)
-  },
-)
+function onProjectMode() {
+  hours.projectId = 0
+  hours.projectName = ''
+  hours.workerId = 0
+  hours.workerName = ''
+  projectWorkers.value = []
+  hours.days = 1
+  hours.price = 0
+}
+
+// 选项目 → 拉该工地记工过的员工
+async function onProjectChange(id: number) {
+  hours.workerId = 0
+  hours.days = 1
+  hours.price = 0
+  projectWorkers.value = []
+  if (!id) return
+  loadingWorkers.value = true
+  try {
+    projectWorkers.value = await api.projectWorklogWorkers(id)
+  } catch {
+    projectWorkers.value = []
+  } finally {
+    loadingWorkers.value = false
+  }
+}
+
+// 选员工 → 带出单价和该工地的记工工数
+function onWorkerChange(id: number) {
+  const w = projectWorkers.value.find((x) => x.id === id)
+  if (!w) return
+  hours.price = props.workerRate ? props.workerRate(w) : w.external_rate || w.internal_rate || 0
+  hours.days = w.days > 0 ? w.days : 1
+}
 
 const hoursAmount = computed(() => Number((Number(hours.days || 0) * Number(hours.price || 0)).toFixed(2)))
 
 function confirmHours() {
-  const w = workers.value.find((x) => x.id === hours.workerId)
-  if (!w) {
-    ElMessage.warning('请选择员工')
+  let workerName = ''
+  let projectName = ''
+  if (hours.projectMode === 'existing') {
+    const w = projectWorkers.value.find((x) => x.id === hours.workerId)
+    if (!w) {
+      ElMessage.warning('请选择员工')
+      return
+    }
+    workerName = w.name
+    projectName = projects.value.find((x) => x.id === hours.projectId)?.name || ''
+  } else {
+    workerName = hours.workerName.trim()
+    projectName = hours.projectName.trim()
+    if (!workerName) {
+      ElMessage.warning('请填写员工姓名')
+      return
+    }
+  }
+  if (!(hours.days > 0)) {
+    ElMessage.warning('请填写工时')
     return
   }
-  const pr = projects.value.find((x) => x.id === hours.projectId)
   emit('add', {
-    name: pr ? `工时/${w.name}（${pr.name}）` : `工时/${w.name}`,
+    name: projectName ? `工时/${workerName}（${projectName}）` : `工时/${workerName}`,
     room: '',
     size: '',
     unit: '天',

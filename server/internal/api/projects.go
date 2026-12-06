@@ -210,3 +210,41 @@ func (s *Server) projectWorkerRates(w http.ResponseWriter, r *http.Request) {
 		"avg_external": round2(avgEx.Float64),
 	})
 }
+
+// listProjectWorklogWorkers 该工地有记工的员工及其累计工数（用于「添加工时」自动带出）。
+func (s *Server) listProjectWorklogWorkers(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	rows, err := s.db.Query(`
+		SELECT w.id, w.name, w.internal_rate, w.external_rate,
+		       COALESCE(SUM(CASE WHEN k.mode = 'day' THEN k.quantity ELSE 0 END), 0) AS days,
+		       COALESCE(SUM(CASE WHEN k.mode <> 'day' THEN k.quantity ELSE 0 END), 0) AS hours
+		FROM worklogs k JOIN workers w ON w.id = k.worker_id
+		WHERE k.project_id = ?
+		GROUP BY w.id
+		ORDER BY w.name`, id)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	defer rows.Close()
+	out := make([]map[string]any, 0)
+	for rows.Next() {
+		var wid int64
+		var name string
+		var internal, external, days, hours float64
+		if err := rows.Scan(&wid, &name, &internal, &external, &days, &hours); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+		out = append(out, map[string]any{
+			"id": wid, "name": name,
+			"internal_rate": round2(internal), "external_rate": round2(external),
+			"days": round2(days), "hours": round2(hours),
+		})
+	}
+	writeJSON(w, 200, out)
+}
