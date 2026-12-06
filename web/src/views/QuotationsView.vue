@@ -81,6 +81,8 @@
       v-model="pickerOpen"
       :material-prices="materialPrices"
       :labor-prices="laborPrices"
+      :projects="projects"
+      :worker-rate="(w: any) => (form.quote_type === '同行报价' ? w.internal_rate : w.external_rate)"
       @add="onPicked"
       @manual="addItem"
     />

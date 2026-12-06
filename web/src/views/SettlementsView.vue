@@ -90,6 +90,8 @@
       v-model="pickerOpen"
       :material-prices="materialPrices"
       :labor-prices="laborPrices"
+      :projects="projects"
+      :worker-rate="(w: any) => (priceBase === 'external' ? w.external_rate : w.internal_rate)"
       @add="onPicked"
       @manual="addItem"
     />
