@@ -3,84 +3,121 @@
     <div class="page-header">
       <div>
         <h2 class="page-title">价格明细</h2>
-        <div class="page-sub">材料价格用于进料登记自动带价；施工价格用于报价参考</div>
+        <div class="page-sub">材料用于进料登记自动带价；施工价格按包工包料 / 包工分别计价</div>
       </div>
-      <div style="display: flex; gap: 8px">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
         <el-button @click="openCatEdit">编辑分类</el-button>
-        <el-button type="primary" @click="openCreate">
-          <el-icon><Plus /></el-icon>{{ addLabel }}
+        <el-button @click="openCreate('labor')">
+          <el-icon><Plus /></el-icon>添加工序
+        </el-button>
+        <el-button type="primary" @click="openCreate('material')">
+          <el-icon><Plus /></el-icon>添加材料
         </el-button>
       </div>
     </div>
 
     <div class="toolbar">
-      <el-radio-group v-model="kind" @change="onKindChange">
-        <el-radio-button value="material">材料价格</el-radio-button>
-        <el-radio-button value="labor">施工价格</el-radio-button>
-      </el-radio-group>
-      <el-select v-model="categoryFilter" placeholder="全部分类" clearable style="width: 160px" @change="load">
-        <el-option v-for="c in categoryNames" :key="c" :label="c" :value="c" />
-      </el-select>
-      <el-input v-model="keyword" placeholder="搜索名称 / 规格" clearable style="width: 220px" @change="load">
+      <el-input v-model="keyword" placeholder="搜索名称 / 规格" clearable style="width: 240px">
         <template #prefix><el-icon><Search /></el-icon></template>
       </el-input>
+      <span class="form-tip">共 {{ filtered.length }} 条 · 点击分类展开</span>
     </div>
 
     <div class="card">
-      <el-table :data="list" v-loading="loading" :empty-text="'还没有' + kindLabel + '条目'">
-        <el-table-column label="分类" width="120">
-          <template #default="{ row }">
-            <el-tag v-if="row.category" size="small" effect="plain">{{ row.category }}</el-tag>
-            <span v-else class="muted">未分类</span>
+      <el-collapse v-model="opened" class="price-collapse">
+        <el-collapse-item v-if="materialItems.length" name="material">
+          <template #title>
+            <div class="grp-head">
+              <span class="grp-name">材料</span>
+              <el-tag size="small" effect="plain">{{ materialItems.length }}</el-tag>
+            </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="name" label="名称" min-width="170" show-overflow-tooltip />
-        <el-table-column prop="spec" label="规格" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="unit" label="单位" width="90" align="center" />
-        <el-table-column v-if="kind === 'material'" label="单价(元)" width="130" align="right">
-          <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
-        </el-table-column>
-        <template v-else>
-          <el-table-column label="包工包料·同行" width="130" align="right">
-            <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
-          </el-table-column>
-          <el-table-column label="包工包料·客户" width="130" align="right">
-            <template #default="{ row }"><span class="money pos">{{ money(row.client_price) }}</span></template>
-          </el-table-column>
-          <el-table-column label="包工·同行" width="120" align="right">
-            <template #default="{ row }"><span class="money">{{ money(row.price_only) }}</span></template>
-          </el-table-column>
-          <el-table-column label="包工·客户" width="120" align="right">
-            <template #default="{ row }"><span class="money pos">{{ money(row.client_price_only) }}</span></template>
-          </el-table-column>
-        </template>
-        <el-table-column prop="remark" label="备注" min-width="140" show-overflow-tooltip />
-        <el-table-column label="操作" width="140" align="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+          <div v-for="sub in materialGroups" :key="sub.category" class="sub-group">
+            <div class="sub-title" v-if="sub.category">{{ sub.category }}</div>
+            <el-table :data="sub.items" size="small" border>
+              <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip />
+              <el-table-column prop="unit" label="单位" width="80" align="center" />
+              <el-table-column label="单价(元)" width="110" align="right">
+                <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
+              </el-table-column>
+              <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+              <el-table-column label="操作" width="120" align="right">
+                <template #default="{ row }">
+                  <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                  <el-button link type="danger" @click="remove(row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-collapse-item>
+
+        <el-collapse-item v-for="grp in laborGroups" :key="grp.category" :name="'labor-' + grp.category">
+          <template #title>
+            <div class="grp-head">
+              <span class="grp-name">{{ grp.category || '未分类' }}</span>
+              <el-tag size="small" type="warning" effect="plain">{{ grp.items.length }}</el-tag>
+            </div>
           </template>
-        </el-table-column>
-      </el-table>
+          <el-table :data="grp.items" size="small" border>
+            <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="spec" label="规格" min-width="130" show-overflow-tooltip />
+            <el-table-column prop="unit" label="单位" width="70" align="center" />
+            <el-table-column label="包工包料·同行" width="125" align="right">
+              <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
+            </el-table-column>
+            <el-table-column label="包工包料·客户" width="125" align="right">
+              <template #default="{ row }"><span class="money pos">{{ money(row.client_price) }}</span></template>
+            </el-table-column>
+            <el-table-column label="包工·同行" width="110" align="right">
+              <template #default="{ row }"><span class="money">{{ money(row.price_only) }}</span></template>
+            </el-table-column>
+            <el-table-column label="包工·客户" width="110" align="right">
+              <template #default="{ row }"><span class="money pos">{{ money(row.client_price_only) }}</span></template>
+            </el-table-column>
+            <el-table-column label="操作" width="120" align="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                <el-button link type="danger" @click="remove(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-collapse-item>
+
+        <div v-if="!materialItems.length && !laborGroups.length" class="m-empty">
+          还没有价格条目，点右上角「添加材料 / 添加工序」
+        </div>
+      </el-collapse>
     </div>
 
-    <el-dialog v-model="dialog" :title="dialogTitle" width="500px">
-      <el-form :model="form" label-width="88px">
+    <el-dialog v-model="dialog" :title="dialogTitle" width="560px">
+      <el-form :model="form" label-width="90px">
+        <el-form-item label="类型">
+          <el-radio-group v-model="form.kind" :disabled="editing">
+            <el-radio-button value="material">材料</el-radio-button>
+            <el-radio-button value="labor">工序</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item label="分类">
           <el-select
             v-model="form.category"
             filterable
             allow-create
-            default-first-option
             clearable
+            default-first-option
+            :placeholder="form.kind === 'material' ? '如：板材 / 五金（可留空）' : '选择或输入新分类'"
             style="width: 100%"
-            placeholder="选择或输入自定义分类，如：水泥 / 钢材 / 辅材"
           >
-            <el-option v-for="c in categoryNames" :key="c" :label="c" :value="c" />
+            <el-option
+              v-for="c in (form.kind === 'material' ? materialCategories : laborCategories)"
+              :key="c.id"
+              :label="c.name"
+              :value="c.name"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="名称" required>
-          <el-input v-model="form.name" :placeholder="kind === 'material' ? '如：水泥、螺纹钢' : '如：砌墙、贴砖'" />
+          <el-input v-model="form.name" :placeholder="form.kind === 'material' ? '如：水泥、螺纹钢' : '如：砌墙、贴砖'" />
         </el-form-item>
         <el-form-item label="规格">
           <el-input v-model="form.spec" placeholder="如：P.O 42.5、HRB400 Φ12" />
@@ -88,7 +125,7 @@
         <el-form-item label="单位">
           <el-input v-model="form.unit" placeholder="吨 / 方 / ㎡ / 米" style="width: 160px" />
         </el-form-item>
-        <template v-if="kind === 'material'">
+        <template v-if="form.kind === 'material'">
           <el-form-item label="单价(元)">
             <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 100%" />
           </el-form-item>
@@ -123,13 +160,12 @@
       </template>
     </el-dialog>
 
-    <!-- 编辑分类（含新建） -->
     <el-dialog v-model="catEditDialog" title="编辑分类" width="480px">
       <el-form label-width="80px">
-        <el-form-item label="价目类型">
+        <el-form-item label="类型">
           <el-radio-group v-model="catKind" @change="onCatKindChange">
-            <el-radio-button value="material">材料价格</el-radio-button>
-            <el-radio-button value="labor">施工价格</el-radio-button>
+            <el-radio-button value="material">材料</el-radio-button>
+            <el-radio-button value="labor">工序</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="分类">
@@ -138,8 +174,8 @@
             <el-option v-for="c in catList" :key="c.id" :label="c.name" :value="c.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="名称" required>
-          <el-input v-model="catName" :placeholder="catEditingId ? '改成什么名字' : '新分类名称'" />
+        <el-form-item label="名称">
+          <el-input v-model="catName" placeholder="新分类名 / 改名后的名称" />
         </el-form-item>
       </el-form>
       <p class="form-tip">改名后，该分类下的所有价目条目会一起更新。</p>
@@ -157,21 +193,15 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type PriceCategory, type PriceItem } from '../api'
 import { money } from '../utils/format'
 
-const kind = ref<'material' | 'labor'>('material')
 const list = ref<PriceItem[]>([])
-const loading = ref(false)
 const saving = ref(false)
 const dialog = ref(false)
 const editing = ref(false)
 const keyword = ref('')
-const categoryFilter = ref('')
-const categories = ref<PriceCategory[]>([])
-const catEditDialog = ref(false)
-const catKind = ref<'material' | 'labor'>('material')
-const catList = ref<PriceCategory[]>([])
-const catName = ref('')
-const catEditingId = ref<number>(0)
-const catSaving = ref(false)
+const opened = ref<string[]>([]) // 默认全部折叠
+
+const materialCategories = ref<PriceCategory[]>([])
+const laborCategories = ref<PriceCategory[]>([])
 
 const form = reactive<Partial<PriceItem>>({
   kind: 'material',
@@ -186,36 +216,145 @@ const form = reactive<Partial<PriceItem>>({
   remark: '',
 })
 
-const kindLabel = computed(
-  () =>
-    ({ material: '材料价格', labor: '施工价格' } as Record<string, string>)[
-      kind.value
-    ],
-)
+const dialogTitle = computed(() => `${editing.value ? '编辑' : '添加'}${form.kind === 'material' ? '材料' : '工序'}`)
 
-const addLabel = computed(() => (kind.value === 'material' ? '添加材料' : '添加工序'))
+const filtered = computed(() => {
+  const kw = keyword.value.trim()
+  if (!kw) return list.value
+  return list.value.filter((x) => x.name.includes(kw) || (x.spec || '').includes(kw))
+})
 
-const dialogTitle = computed(() => `${editing.value ? '编辑' : '添加'}${kindLabel.value}`)
+const materialItems = computed(() => filtered.value.filter((x) => x.kind === 'material'))
 
-const categoryNames = computed(() => categories.value.map((c) => c.name))
+// 材料组内再按原分类分组（没填分类的排在最后）
+const materialGroups = computed(() => {
+  const map = new Map<string, PriceItem[]>()
+  for (const it of materialItems.value) {
+    const cat = it.category || ''
+    if (!map.has(cat)) map.set(cat, [])
+    map.get(cat)!.push(it)
+  }
+  return [...map.entries()]
+    .sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])))
+    .map(([category, items]) => ({ category, items }))
+})
 
-async function onKindChange() {
-  // 切换价目表：清空筛选，重新拉数据和分类
-  categoryFilter.value = ''
-  await load()
-  await loadCategories()
+const laborGroups = computed(() => {
+  const map = new Map<string, PriceItem[]>()
+  for (const it of filtered.value.filter((x) => x.kind === 'labor')) {
+    const cat = it.category || ''
+    if (!map.has(cat)) map.set(cat, [])
+    map.get(cat)!.push(it)
+  }
+  return [...map.entries()]
+    .sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])))
+    .map(([category, items]) => ({ category, items }))
+})
+
+async function load() {
+  try {
+    list.value = await api.priceItems()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function loadCategories() {
   try {
-    categories.value = await api.priceCategories(kind.value)
+    ;[materialCategories.value, laborCategories.value] = await Promise.all([
+      api.priceCategories('material'),
+      api.priceCategories('labor'),
+    ])
   } catch {
-    categories.value = []
+    materialCategories.value = []
+    laborCategories.value = []
   }
 }
 
+function openCreate(kind: 'material' | 'labor') {
+  editing.value = false
+  Object.assign(form, {
+    id: undefined,
+    kind,
+    category: '',
+    name: '',
+    spec: '',
+    unit: '',
+    price: 0,
+    client_price: 0,
+    price_only: 0,
+    client_price_only: 0,
+    remark: '',
+  })
+  dialog.value = true
+}
+
+function openEdit(row: PriceItem) {
+  editing.value = true
+  Object.assign(form, {
+    id: row.id,
+    kind: row.kind,
+    category: row.category,
+    name: row.name,
+    spec: row.spec,
+    unit: row.unit,
+    price: row.price,
+    client_price: row.client_price,
+    price_only: row.price_only,
+    client_price_only: row.client_price_only,
+    remark: row.remark,
+  })
+  dialog.value = true
+}
+
+async function save() {
+  if (!form.name?.trim()) {
+    ElMessage.warning('请填写名称')
+    return
+  }
+  saving.value = true
+  try {
+    if (editing.value && form.id) {
+      await api.updatePriceItem(form.id, form)
+      ElMessage.success('已保存')
+    } else {
+      await api.createPriceItem(form)
+      ElMessage.success('已添加')
+    }
+    dialog.value = false
+    await load()
+    await loadCategories()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row: PriceItem) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${row.name}」？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await api.deletePriceItem(row.id)
+    ElMessage.success('已删除')
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+const catEditDialog = ref(false)
+const catKind = ref<'material' | 'labor'>('labor')
+const catList = ref<PriceCategory[]>([])
+const catName = ref('')
+const catEditingId = ref<number>(0)
+const catSaving = ref(false)
+
 function openCatEdit() {
-  catKind.value = kind.value
+  catKind.value = 'labor'
   catName.value = ''
   catEditingId.value = 0
   catEditDialog.value = true
@@ -261,88 +400,12 @@ async function saveCat() {
       ElMessage.success('分类已新建')
     }
     catEditDialog.value = false
-    // 当前页签的分类列表要刷新
-    if (catKind.value === kind.value) {
-      if (categoryFilter.value && catEditingId.value) categoryFilter.value = name
-      await loadCategories()
-      await load()
-    }
-  } catch (e: any) {
-    ElMessage.error(e.message)
-  } finally {
-    catSaving.value = false
-  }
-}
-
-async function load() {
-  loading.value = true
-  try {
-    list.value = await api.priceItems(kind.value, keyword.value, categoryFilter.value)
-  } catch (e: any) {
-    ElMessage.error(e.message)
-  } finally {
-    loading.value = false
-  }
-}
-
-function openCreate() {
-  editing.value = false
-  Object.assign(form, {
-    id: undefined,
-    kind: kind.value,
-    category: categoryFilter.value || '',
-    name: '',
-    spec: '',
-    unit: '',
-    price: 0,
-    client_price: 0,
-    remark: '',
-  })
-  dialog.value = true
-}
-
-function openEdit(row: PriceItem) {
-  editing.value = true
-  Object.assign(form, row)
-  dialog.value = true
-}
-
-async function save() {
-  if (!form.name?.trim()) {
-    ElMessage.warning('请填写名称')
-    return
-  }
-  saving.value = true
-  try {
-    const payload = { ...form, kind: kind.value }
-    if (editing.value && form.id) {
-      await api.updatePriceItem(form.id, payload)
-    } else {
-      await api.createPriceItem(payload)
-    }
-    ElMessage.success('已保存')
-    dialog.value = false
     await load()
     await loadCategories()
   } catch (e: any) {
     ElMessage.error(e.message)
   } finally {
-    saving.value = false
-  }
-}
-
-async function remove(row: PriceItem) {
-  try {
-    await ElMessageBox.confirm(`确定删除「${row.name}」？`, '删除确认', { type: 'warning' })
-  } catch {
-    return
-  }
-  try {
-    await api.deletePriceItem(row.id)
-    ElMessage.success('已删除')
-    await load()
-  } catch (e: any) {
-    ElMessage.error(e.message)
+    catSaving.value = false
   }
 }
 
@@ -351,3 +414,26 @@ onMounted(async () => {
   await loadCategories()
 })
 </script>
+
+<style scoped>
+.price-collapse {
+  border: none;
+}
+.grp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.grp-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+.sub-group {
+  margin-bottom: 12px;
+}
+.sub-title {
+  font-size: 12px;
+  color: #909399;
+  margin: 4px 0 6px;
+}
+</style>

@@ -342,7 +342,7 @@ export const api = {
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
 
-  priceItems: (kind: string, q = '', category = '') => {
+  priceItems: (kind = '', q = '', category = '') => {
     const p = new URLSearchParams({ kind })
     if (q) p.set('q', q)
     if (category) p.set('category', category)
