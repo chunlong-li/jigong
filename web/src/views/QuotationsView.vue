@@ -170,6 +170,7 @@
                 v-model="row.path"
                 :options="cascaderOptions"
                 :props="{ expandTrigger: 'hover' }"
+                :show-all-levels="false"
                 size="small"
                 clearable
                 filterable
