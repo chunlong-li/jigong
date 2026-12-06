@@ -211,7 +211,7 @@ func buildQuotationXLSX(q Quotation) ([]byte, error) {
 	applyStyle(f, sheet, "A3", "H3", styleMeta)
 	_ = f.SetRowHeight(sheet, 3, 22)
 
-	headers := []string{"序号", "房间", "项目名称", "尺寸", "单位", "数量", "单价(元)", "金额(元)"}
+	headers := []string{"序号", "备注", "项目名称", "尺寸", "单位", "数量", "单价(元)", "金额(元)"}
 	headRow := 4
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, headRow)
@@ -334,7 +334,7 @@ func buildSettlementXLSX(s Settlement) ([]byte, error) {
 	applyStyle(f, sheet, "A4", "H4", styleMeta)
 	_ = f.SetRowHeight(sheet, 4, 22)
 
-	headers := []string{"序号", "房间", "名称", "尺寸", "单位", "数量", "单价(元)", "金额(元)"}
+	headers := []string{"序号", "备注", "名称", "尺寸", "单位", "数量", "单价(元)", "金额(元)"}
 	headRow := 5
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, headRow)

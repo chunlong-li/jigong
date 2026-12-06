@@ -158,7 +158,7 @@
           <el-table-column label="序号" width="52" align="center">
             <template #default="{ $index }">{{ $index + 1 }}</template>
           </el-table-column>
-          <el-table-column label="房间" width="95">
+          <el-table-column label="备注" width="95">
             <template #default="{ row }">
               <el-input v-model="row.room" size="small" placeholder="客厅" />
             </template>

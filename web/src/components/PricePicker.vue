@@ -146,8 +146,8 @@
             </el-tag>
           </div>
         </el-form-item>
-        <el-form-item label="房间">
-          <el-input v-model="draft.room" placeholder="如：客厅（可不填）" />
+        <el-form-item label="备注">
+          <el-input v-model="draft.room" placeholder="如：客厅 / 张三（可不填）" />
         </el-form-item>
         <el-form-item label="尺寸">
           <el-input v-model="draft.size" placeholder="可输入算式，如 5*6=30" @change="onSize" />
@@ -442,8 +442,8 @@ function confirmHours() {
     return
   }
   emit('add', {
-    name: projectName ? `工时/${workerName}（${projectName}）` : `工时/${workerName}`,
-    room: '',
+    name: '工时',
+    room: workerName,
     size: '',
     unit: '天',
     quantity: hours.days,
