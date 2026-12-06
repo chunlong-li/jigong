@@ -166,6 +166,7 @@
           <el-table-column label="项目名称" min-width="220">
             <template #default="{ row }">
               <el-cascader
+                v-if="row.path && row.path.length"
                 v-model="row.path"
                 :options="cascaderOptions"
                 :props="{ expandTrigger: 'hover' }"
@@ -175,6 +176,12 @@
                 style="width: 100%"
                 placeholder="选择分类 / 条目"
                 @change="(val: any) => onPickItem(row, val)"
+              />
+              <el-input
+                v-else
+                v-model="row.name"
+                size="small"
+                placeholder="名称（如：工时）"
               />
             </template>
           </el-table-column>

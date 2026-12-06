@@ -233,7 +233,7 @@
           <el-table-column label="名称" min-width="220">
             <template #default="{ row }">
               <el-cascader
-                v-if="form.contract_type !== '点工'"
+                v-if="form.contract_type !== '点工' && row.path && row.path.length"
                 v-model="row.path"
                 :options="cascaderOptions"
                 :props="{ expandTrigger: 'hover' }"
@@ -244,7 +244,7 @@
                 placeholder="选择分类 / 条目"
                 @change="(val: any) => onPickItem(row, val)"
               />
-              <el-input v-else v-model="row.name" size="small" placeholder="如：2026-10-25（3 人）" />
+              <el-input v-else v-model="row.name" size="small" placeholder="名称（如：工时）" />
             </template>
           </el-table-column>
           <el-table-column label="尺寸" width="140">
