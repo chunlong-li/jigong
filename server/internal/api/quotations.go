@@ -272,6 +272,16 @@ func (s *Server) deleteQuotation(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "报价单不存在")
 		return
 	}
+	// 顺带删掉这张报价单对应的材料清单
+	if _, err := s.db.Exec(`DELETE FROM material_list_items WHERE list_id IN
+		(SELECT id FROM material_lists WHERE quotation_id = ?)`, id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if _, err := s.db.Exec(`DELETE FROM material_lists WHERE quotation_id = ?`, id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
 
