@@ -83,6 +83,7 @@ export interface CalcRuleItem {
 export interface CalcRule {
   id: number
   name: string
+  category: string
   note: string
   builtin: boolean
   items: CalcRuleItem[]

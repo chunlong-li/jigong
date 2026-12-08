@@ -153,6 +153,7 @@ CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 CREATE TABLE IF NOT EXISTS calc_rules (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	name       TEXT NOT NULL,
+	category   TEXT NOT NULL DEFAULT '',
 	note       TEXT NOT NULL DEFAULT '',
 	builtin    INTEGER NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL
@@ -679,6 +680,12 @@ func migrateWorkers(d *sql.DB) error {
 			return err
 		}
 	}
+	if cols, err := tableColumns(d, "calc_rules"); err == nil && !cols["category"] {
+		if _, err := d.Exec(`ALTER TABLE calc_rules ADD COLUMN category TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+
 	// 删除误加的「材料预算」价目数据（该分类已废弃）
 	if _, err := d.Exec(`DELETE FROM price_items WHERE kind = 'budget'`); err != nil {
 		return err

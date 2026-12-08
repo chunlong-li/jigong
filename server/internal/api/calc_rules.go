@@ -15,8 +15,9 @@ type CalcRuleItem struct {
 }
 
 type CalcRule struct {
-	ID      int64          `json:"id"`
-	Name    string         `json:"name"`
+	ID       int64         `json:"id"`
+	Name     string        `json:"name"`
+	Category string        `json:"category"`
 	Note    string         `json:"note"`
 	Builtin bool           `json:"builtin"`
 	Items   []CalcRuleItem `json:"items"`
@@ -31,11 +32,12 @@ func seedCalcRules(db *sql.DB) error {
 		loss   float64
 	}
 	seeds := []struct {
-		name string
-		note string
-		rows []row
+		name     string
+		category string
+		note     string
+		rows     []row
 	}{
-		{"石膏板平顶（单层）", "每 1 ㎡ 吊顶面积", []row{
+		{"石膏板平顶（单层）", "吊顶", "每 1 ㎡ 吊顶面积", []row{
 			{"纸面石膏板", "张", 0.36, 5},
 			{"主龙骨", "根", 1.2, 3},
 			{"副龙骨", "根", 2.6, 3},
@@ -43,7 +45,7 @@ func seedCalcRules(db *sql.DB) error {
 			{"膨胀螺丝", "个", 1.2, 3},
 			{"自攻钉 ST25", "盒", 0.02, 5},
 		}},
-		{"石膏板平顶（双层）", "每 1 ㎡ 吊顶面积，两层石膏板", []row{
+		{"石膏板平顶（双层）", "吊顶", "每 1 ㎡ 吊顶面积，两层石膏板", []row{
 			{"纸面石膏板", "张", 0.72, 8},
 			{"主龙骨", "根", 1.2, 3},
 			{"副龙骨", "根", 2.6, 3},
@@ -51,7 +53,7 @@ func seedCalcRules(db *sql.DB) error {
 			{"膨胀螺丝", "个", 1.2, 3},
 			{"长自攻钉 ST35", "盒", 0.045, 5},
 		}},
-		{"轻钢龙骨吊顶（单层石膏板）", "每 1 ㎡，四周一圈木龙骨", []row{
+		{"轻钢龙骨吊顶（单层石膏板）", "吊顶", "每 1 ㎡，四周一圈木龙骨", []row{
 			{"纸面石膏板", "张", 0.36, 5},
 			{"主龙骨", "根", 1.2, 3},
 			{"副龙骨", "根", 2.6, 3},
@@ -60,7 +62,7 @@ func seedCalcRules(db *sql.DB) error {
 			{"木龙骨（四周）", "米", 1.0, 5},
 			{"自攻钉 ST25", "盒", 0.02, 5},
 		}},
-		{"轻钢龙骨吊顶（9厘板+石膏板）", "每 1 ㎡，四周一圈木龙骨；两层板用不同螺丝", []row{
+		{"轻钢龙骨吊顶（9厘板+石膏板）", "吊顶", "每 1 ㎡，四周一圈木龙骨；两层板用不同螺丝", []row{
 			{"9厘底板", "张", 0.36, 5},
 			{"纸面石膏板", "张", 0.36, 5},
 			{"主龙骨", "根", 1.2, 3},
@@ -71,7 +73,7 @@ func seedCalcRules(db *sql.DB) error {
 			{"9厘板专用螺丝", "盒", 0.03, 5},
 			{"自攻钉 ST25", "盒", 0.02, 5},
 		}},
-		{"轻钢龙骨吊顶（双层石膏板）", "每 1 ㎡，四周一圈木龙骨；双层需长螺丝", []row{
+		{"轻钢龙骨吊顶（双层石膏板）", "吊顶", "每 1 ㎡，四周一圈木龙骨；双层需长螺丝", []row{
 			{"纸面石膏板", "张", 0.72, 8},
 			{"主龙骨", "根", 1.2, 3},
 			{"副龙骨", "根", 2.6, 3},
@@ -80,7 +82,7 @@ func seedCalcRules(db *sql.DB) error {
 			{"木龙骨（四周）", "米", 1.0, 5},
 			{"长自攻钉 ST35", "盒", 0.045, 5},
 		}},
-		{"木龙骨吊顶", "每 1 ㎡，木龙骨 30×40 间距 400", []row{
+		{"木龙骨吊顶", "吊顶", "每 1 ㎡，木龙骨 30×40 间距 400", []row{
 			{"木龙骨", "米", 3.5, 5},
 			{"纸面石膏板", "张", 0.36, 5},
 			{"9厘底板", "张", 0.36, 5},
@@ -89,43 +91,43 @@ func seedCalcRules(db *sql.DB) error {
 			{"T50 钉", "盒", 0.015, 5},
 			{"膨胀螺丝", "个", 1.2, 3},
 		}},
-		{"双眼皮吊顶", "每 1 米（普通双眼皮边吊）", []row{
+		{"双眼皮吊顶", "吊顶", "每 1 米（普通双眼皮边吊）", []row{
 			{"纸面石膏板", "张", 0.40, 8},
 			{"木龙骨", "米", 1.20, 5},
 			{"自攻钉 ST25", "盒", 0.02, 5},
 		}},
-		{"极窄双眼皮吊顶", "每 1 米（极窄边吊）", []row{
+		{"极窄双眼皮吊顶", "吊顶", "每 1 米（极窄边吊）", []row{
 			{"纸面石膏板", "张", 0.30, 8},
 			{"木龙骨", "米", 0.90, 5},
 			{"自攻钉 ST25", "盒", 0.015, 5},
 		}},
-		{"300*600 铝天花", "每 1 ㎡", []row{
+		{"300*600 铝天花", "吊顶", "每 1 ㎡", []row{
 			{"300*600铝扣板", "㎡", 1.05, 5},
 			{"三角龙骨", "米", 2.00, 3},
 			{"主龙骨", "根", 1.20, 3},
 			{"吊杆", "根", 1.20, 2},
 			{"膨胀螺丝", "个", 1.20, 3},
 		}},
-		{"600*600 铝天花", "每 1 ㎡", []row{
+		{"600*600 铝天花", "吊顶", "每 1 ㎡", []row{
 			{"600*600铝扣板", "㎡", 1.05, 5},
 			{"三角龙骨", "米", 1.60, 3},
 			{"主龙骨", "根", 1.20, 3},
 			{"吊杆", "根", 1.20, 2},
 			{"膨胀螺丝", "个", 1.20, 3},
 		}},
-		{"蜂窝大板吊顶", "每 1 ㎡", []row{
+		{"蜂窝大板吊顶", "吊顶", "每 1 ㎡", []row{
 			{"蜂窝大板", "㎡", 1.05, 5},
 			{"蜂窝板专用龙骨", "米", 1.20, 3},
 			{"吊杆", "根", 1.00, 2},
 			{"膨胀螺丝", "个", 1.00, 3},
 		}},
-		{"轻钢龙骨隔墙", "每 1 ㎡ 墙面", []row{
+		{"轻钢龙骨隔墙", "隔墙", "每 1 ㎡ 墙面", []row{
 			{"纸面石膏板", "张", 0.75, 5},
 			{"竖向龙骨", "根", 1.5, 3},
 			{"穿心龙骨", "根", 0.8, 3},
 			{"自攻钉 ST25", "盒", 0.03, 5},
 		}},
-		{"柜体制作（含9厘底板）", "每 1 ㎡ 柜体投影面积", []row{
+		{"柜体制作（含9厘底板）", "柜体", "每 1 ㎡ 柜体投影面积", []row{
 			{"生态板", "张", 0.35, 8},
 			{"9厘底板", "张", 0.20, 5},
 			{"背板", "张", 0.12, 5},
@@ -157,11 +159,14 @@ func seedCalcRules(db *sql.DB) error {
 		err := db.QueryRow(`SELECT id FROM calc_rules WHERE name = ?`, sd.name).Scan(&id)
 		if err == sql.ErrNoRows {
 			if err := db.QueryRow(`INSERT INTO calc_rules (name, note, builtin, created_at)
-				VALUES (?,?,1,?) RETURNING id`, sd.name, sd.note, now()).Scan(&id); err != nil {
+				VALUES (?,?,?,1,?) RETURNING id`, sd.name, sd.category, sd.note, now()).Scan(&id); err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
+		}
+		if sd.category != "" {
+			_, _ = db.Exec(`UPDATE calc_rules SET category = ? WHERE id = ? AND COALESCE(category,'') = ''`, sd.category, id)
 		}
 		for i, r := range sd.rows {
 			var cnt int
@@ -183,7 +188,7 @@ func seedCalcRules(db *sql.DB) error {
 
 // listCalcRules 所有算料规则（含明细）。
 func (s *Server) listCalcRules(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(`SELECT id, name, note, builtin FROM calc_rules ORDER BY builtin DESC, id`)
+	rows, err := s.db.Query(`SELECT id, name, category, note, builtin FROM calc_rules ORDER BY builtin DESC, category, id`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -193,7 +198,7 @@ func (s *Server) listCalcRules(w http.ResponseWriter, r *http.Request) {
 	index := map[int64]int{}
 	for rows.Next() {
 		var x CalcRule
-		if err := rows.Scan(&x.ID, &x.Name, &x.Note, &x.Builtin); err != nil {
+		if err := rows.Scan(&x.ID, &x.Name, &x.Category, &x.Note, &x.Builtin); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -248,8 +253,8 @@ func (s *Server) createCalcRule(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var id int64
-	if err := tx.QueryRow(`INSERT INTO calc_rules (name, note, builtin, created_at) VALUES (?,?,0,?) RETURNING id`,
-		in.Name, in.Note, now()).Scan(&id); err != nil {
+	if err := tx.QueryRow(`INSERT INTO calc_rules (name, category, note, builtin, created_at) VALUES (?,?,?,0,?) RETURNING id`,
+		in.Name, in.Category, in.Note, now()).Scan(&id); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}

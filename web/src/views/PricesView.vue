@@ -7,7 +7,6 @@
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap">
         <el-button @click="openCatEdit">编辑分类</el-button>
-        <el-button @click="openCalcRules">算料规则</el-button>
         <el-button @click="openCreate('labor')">
           <el-icon><Plus /></el-icon>添加工序
         </el-button>
@@ -161,55 +160,6 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="calcDialog" title="算料规则" width="760px">
-      <p class="form-tip" style="margin-top: 0">
-        报价单挑选工序时可选一条规则，接单后按「数量 × 系数 × (1+损耗%)」自动生成材料清单。
-      </p>
-      <el-collapse>
-        <el-collapse-item v-for="r in calcRules" :key="r.id" :name="r.id">
-          <template #title>
-            <div class="grp-head">
-              <span class="grp-name">{{ r.name }}</span>
-              <el-tag size="small" :type="r.builtin ? 'info' : 'success'" effect="plain">
-                {{ r.builtin ? '内置' : '自定义' }}
-              </el-tag>
-              <el-button v-if="!r.builtin" link type="danger" size="small" @click.stop="removeCalcRule(r)">删除</el-button>
-            </div>
-          </template>
-          <div class="form-tip" v-if="r.note" style="margin-bottom: 6px">{{ r.note }}</div>
-          <el-table :data="r.items" size="small" border>
-            <el-table-column prop="material_name" label="材料" min-width="140" />
-            <el-table-column prop="unit" label="单位" width="70" align="center" />
-            <el-table-column label="每单位用量" width="110" align="right">
-              <template #default="{ row }">{{ row.factor }}</template>
-            </el-table-column>
-            <el-table-column label="损耗%" width="90" align="right">
-              <template #default="{ row }">{{ row.loss_rate }}%</template>
-            </el-table-column>
-          </el-table>
-        </el-collapse-item>
-      </el-collapse>
-
-      <el-divider content-position="left">自定义规则</el-divider>
-      <el-input v-model="newRule.name" placeholder="规则名称，如：木饰面墙面" style="width: 260px; margin-bottom: 8px" />
-      <div v-for="(it, i) in newRule.items" :key="i" class="rule-add" style="margin-bottom: 8px">
-        <el-input v-model="it.material_name" placeholder="材料名" style="width: 180px" />
-        <el-input v-model="it.unit" placeholder="单位" style="width: 80px" />
-        <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 120px" />
-        <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 100px" />
-        <span class="form-tip">%</span>
-        <el-button link type="danger" @click="newRule.items.splice(i, 1)">删</el-button>
-      </div>
-      <el-button size="small" @click="newRule.items.push({ material_name: '', unit: '', factor: 1, loss_rate: 5 })">
-        + 加一行材料
-      </el-button>
-
-      <template #footer>
-        <el-button @click="calcDialog = false">关闭</el-button>
-        <el-button type="primary" :loading="calcSaving" @click="saveCalcRule">保存自定义规则</el-button>
-      </template>
-    </el-dialog>
-
     <el-dialog v-model="catEditDialog" title="编辑分类" width="480px">
       <el-form label-width="80px">
         <el-form-item label="类型">
@@ -240,7 +190,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type CalcRule, type PriceCategory, type PriceItem } from '../api'
+import { api, type PriceCategory, type PriceItem } from '../api'
 import { money } from '../utils/format'
 
 const list = ref<PriceItem[]>([])
@@ -393,62 +343,6 @@ async function remove(row: PriceItem) {
     await api.deletePriceItem(row.id)
     ElMessage.success('已删除')
     await load()
-  } catch (e: any) {
-    ElMessage.error(e.message)
-  }
-}
-
-// ---- 算料规则 ----
-const calcDialog = ref(false)
-const calcRules = ref<CalcRule[]>([])
-const calcSaving = ref(false)
-const newRule = reactive<{ name: string; items: { material_name: string; unit: string; factor: number; loss_rate: number }[] }>({
-  name: '',
-  items: [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }],
-})
-
-async function openCalcRules() {
-  calcDialog.value = true
-  await loadCalcRules()
-}
-
-async function loadCalcRules() {
-  try {
-    calcRules.value = await api.calcRules()
-  } catch {
-    calcRules.value = []
-  }
-}
-
-async function saveCalcRule() {
-  if (!newRule.name.trim()) {
-    ElMessage.warning('请填写规则名称')
-    return
-  }
-  const items = newRule.items.filter((x) => x.material_name.trim())
-  if (!items.length) {
-    ElMessage.warning('至少填一行材料')
-    return
-  }
-  calcSaving.value = true
-  try {
-    await api.createCalcRule({ name: newRule.name.trim(), items })
-    ElMessage.success('规则已保存')
-    newRule.name = ''
-    newRule.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
-    await loadCalcRules()
-  } catch (e: any) {
-    ElMessage.error(e.message)
-  } finally {
-    calcSaving.value = false
-  }
-}
-
-async function removeCalcRule(r: CalcRule) {
-  try {
-    await api.deleteCalcRule(r.id)
-    ElMessage.success('已删除')
-    await loadCalcRules()
   } catch (e: any) {
     ElMessage.error(e.message)
   }
