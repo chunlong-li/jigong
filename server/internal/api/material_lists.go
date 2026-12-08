@@ -26,6 +26,37 @@ type MaterialList struct {
 	Items       []MaterialListItem `json:"items"`
 }
 
+// materialPriceMap 当前材料单价（按名称）。
+func (s *Server) materialPriceMap() map[string]float64 {
+	out := map[string]float64{}
+	rows, err := s.db.Query(`SELECT name, price FROM price_items WHERE kind = 'material'`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		var price float64
+		if err := rows.Scan(&name, &price); err == nil {
+			out[name] = price
+		}
+	}
+	return out
+}
+
+// refreshListPrices 按当前材料单价重算清单金额（改价后清单立即生效）。
+func refreshListPrices(items []MaterialListItem, prices map[string]float64) float64 {
+	var total float64
+	for i := range items {
+		if p, ok := prices[items[i].Name]; ok {
+			items[i].Price = p
+		}
+		items[i].Amount = round2(items[i].Qty * items[i].Price)
+		total += items[i].Amount
+	}
+	return round2(total)
+}
+
 func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(`SELECT m.id, m.quotation_id, m.project_id, m.title, m.project_name, m.client, m.total, m.created_at,
 		(SELECT COUNT(*) FROM material_list_items i WHERE i.list_id = m.id)
@@ -44,6 +75,11 @@ func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
 		}
 		x.Items = []MaterialListItem{}
 		out = append(out, x)
+	}
+	// 金额按当前材料单价重算
+	prices := s.materialPriceMap()
+	for idx := range out {
+		out[idx].Total = s.recalcListTotal(out[idx].ID, prices)
 	}
 	writeJSON(w, 200, out)
 }
@@ -70,7 +106,26 @@ func (s *Server) findMaterialList(id int64) (MaterialList, error) {
 		}
 		x.Items = append(x.Items, it)
 	}
+	x.Total = refreshListPrices(x.Items, s.materialPriceMap())
 	return x, nil
+}
+
+// recalcListTotal 用当前价格重算某清单合计。
+func (s *Server) recalcListTotal(listID int64, prices map[string]float64) float64 {
+	rows, err := s.db.Query(`SELECT name, unit, qty, price, amount FROM material_list_items WHERE list_id = ?`, listID)
+	if err != nil {
+		return 0
+	}
+	defer rows.Close()
+	items := make([]MaterialListItem, 0)
+	for rows.Next() {
+		var it MaterialListItem
+		if err := rows.Scan(&it.Name, &it.Unit, &it.Qty, &it.Price, &it.Amount); err != nil {
+			return 0
+		}
+		items = append(items, it)
+	}
+	return refreshListPrices(items, prices)
 }
 
 func (s *Server) getMaterialList(w http.ResponseWriter, r *http.Request) {
