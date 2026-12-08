@@ -14,12 +14,15 @@
     </div>
 
     <div class="card">
+      <p class="form-tip" style="margin: 0 0 10px">
+        尺寸可以直接写算式（如 3.2*2.8、5*4-1.2），回车或点别处自动算出结果填回去。
+      </p>
       <el-form label-width="110px" style="max-width: 720px">
         <template v-if="kind === 'wall'">
-          <el-form-item label="长度 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="高度 H(m)"><el-input-number v-model="p.H" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="竖骨间距(m)"><el-input-number v-model="p.js" :min="0.2" :precision="2" :step="0.05" /></el-form-item>
-          <el-form-item label="开洞面积(㎡)"><el-input-number v-model="p.open" :min="0" :precision="2" /></el-form-item>
+          <el-form-item label="长度 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="高度 H(m)"><CalcInput v-model="p.H" /></el-form-item>
+          <el-form-item label="竖骨间距(m)"><CalcInput v-model="p.js" /></el-form-item>
+          <el-form-item label="开洞面积(㎡)"><CalcInput v-model="p.open" /></el-form-item>
           <el-form-item label="封板面数">
             <el-radio-group v-model="p.faces">
               <el-radio-button :value="1">单面</el-radio-button>
@@ -41,12 +44,12 @@
         </template>
 
         <template v-else-if="kind === 'ceil' || kind === 'mu'">
-          <el-form-item label="长 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="主骨间距(m)"><el-input-number v-model="p.ms" :min="0.2" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="副骨间距(m)"><el-input-number v-model="p.cs" :min="0.15" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
+          <el-form-item label="主骨间距(m)"><CalcInput v-model="p.ms" /></el-form-item>
+          <el-form-item label="副骨间距(m)"><CalcInput v-model="p.cs" /></el-form-item>
           <el-form-item label="吊杆间距(m)" v-if="kind === 'ceil'">
-            <el-input-number v-model="p.ds" :min="0.3" :precision="2" :step="0.1" />
+            <CalcInput v-model="p.ds" />
           </el-form-item>
           <el-form-item label="板层">
             <el-radio-group v-model="p.layers">
@@ -57,10 +60,10 @@
         </template>
 
         <template v-else-if="kind === 'edge' || kind === 'eyelid'">
-          <el-form-item label="长度 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="下垂高(cm)"><el-input-number v-model="p.H" :min="0" :precision="0" :step="5" /></el-form-item>
-          <el-form-item label="平面宽(cm)"><el-input-number v-model="p.W" :min="0" :precision="0" :step="5" /></el-form-item>
-          <el-form-item label="龙骨间距(m)"><el-input-number v-model="p.js" :min="0.2" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="长度 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="下垂高(cm)"><CalcInput v-model="p.H" /></el-form-item>
+          <el-form-item label="平面宽(cm)"><CalcInput v-model="p.W" /></el-form-item>
+          <el-form-item label="龙骨间距(m)"><CalcInput v-model="p.js" /></el-form-item>
           <template v-if="kind === 'edge'">
             <el-form-item label="立面石膏层"><el-input-number v-model="p.gsH" :min="1" :max="3" /></el-form-item>
             <el-form-item label="底面石膏层"><el-input-number v-model="p.gsW" :min="1" :max="3" /></el-form-item>
@@ -73,8 +76,8 @@
         </template>
 
         <template v-else-if="kind === 'alu'">
-          <el-form-item label="长 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
           <el-form-item label="板规格">
             <el-select v-model="p.spec" style="width: 200px">
               <el-option label="300×600" value="300x600" />
@@ -91,9 +94,9 @@
         </template>
 
         <template v-else>
-          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="高 H(m)"><el-input-number v-model="p.H" :min="0" :precision="2" :step="0.1" /></el-form-item>
-          <el-form-item label="深 D(m)"><el-input-number v-model="p.D" :min="0" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
+          <el-form-item label="高 H(m)"><CalcInput v-model="p.H" /></el-form-item>
+          <el-form-item label="深 D(m)"><CalcInput v-model="p.D" /></el-form-item>
           <el-form-item label="中间立板"><el-input-number v-model="p.mid" :min="0" :max="6" /></el-form-item>
           <el-form-item label="每格层板"><el-input-number v-model="p.shelf" :min="0" :max="10" /></el-form-item>
           <el-form-item label="门扇数"><el-input-number v-model="p.door" :min="0" :max="8" /></el-form-item>
@@ -104,6 +107,7 @@
         </template>
 
         <el-form-item label="损耗%"><el-input-number v-model="p.waste" :min="0" :max="30" /></el-form-item>
+        <el-form-item label=" " v-if="false"></el-form-item>
         <el-form-item label="位置">
           <el-input v-model="roomName" placeholder="如：客厅 / 主卧" style="width: 220px" />
         </el-form-item>
@@ -178,6 +182,7 @@ import {
   type CalcSpec,
 } from '../utils/calcSize'
 import type { PriceItem } from '../api'
+import CalcInput from '../components/CalcInput.vue'
 
 const kind = ref<CalcKind>('ceil')
 const p = reactive<CalcParams>({ ...DEFAULT_PARAMS })
