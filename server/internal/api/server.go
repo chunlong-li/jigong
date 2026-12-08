@@ -141,6 +141,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/quotations/{id}", s.deleteQuotation)
 	mux.HandleFunc("POST /api/quotations/{id}/complete", s.completeQuotation)
 	mux.HandleFunc("POST /api/quotations/{id}/accept", s.acceptQuotation)
+	mux.HandleFunc("GET /api/quotations/{id}/materials", s.quotationMaterials)
 	mux.HandleFunc("GET /api/quotations/{id}/excel", s.exportQuotation)
 
 	mux.HandleFunc("GET /api/settlements", s.listSettlements)

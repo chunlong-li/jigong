@@ -158,7 +158,7 @@ func seedCalcRules(db *sql.DB) error {
 		var id int64
 		err := db.QueryRow(`SELECT id FROM calc_rules WHERE name = ?`, sd.name).Scan(&id)
 		if err == sql.ErrNoRows {
-			if err := db.QueryRow(`INSERT INTO calc_rules (name, note, builtin, created_at)
+			if err := db.QueryRow(`INSERT INTO calc_rules (name, category, note, builtin, created_at)
 				VALUES (?,?,?,1,?) RETURNING id`, sd.name, sd.category, sd.note, now()).Scan(&id); err != nil {
 				return err
 			}
@@ -342,3 +342,29 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 
 // SeedCalcRules 启动时写入内置规则。
 func SeedCalcRules(db *sql.DB) error { return seedCalcRules(db) }
+
+// quotationMaterials 某张已保存报价单的材料清单。
+func (s *Server) quotationMaterials(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	q, err := s.findQuotation(id)
+	if isNoRows(err) {
+		fail(w, 404, "报价单不存在")
+		return
+	}
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"quotation_id":   q.ID,
+		"project_name":   q.ProjectName,
+		"client":         q.Client,
+		"note":           q.Remark,
+		"calc_rule_note": "",
+		"items":          s.computeQuotationMaterials(q),
+	})
+}

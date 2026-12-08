@@ -1,0 +1,253 @@
+<template>
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <h2 class="page-title">算料</h2>
+        <div class="page-sub">选一张报价单，按其明细与算料规则自动生成材料清单</div>
+      </div>
+      <el-button @click="openRules">
+        <el-icon><Setting /></el-icon>算料规则
+      </el-button>
+    </div>
+
+    <div class="toolbar">
+      <el-select
+        v-model="quotationId"
+        filterable
+        clearable
+        placeholder="选择报价单"
+        style="width: 320px"
+        @change="loadMaterials"
+      >
+        <el-option
+          v-for="q in quotations"
+          :key="q.id"
+          :label="`${q.quote_no || '#' + q.id} · ${q.project_name || '未命名'} · ¥${money(q.total)}`"
+          :value="q.id"
+        />
+      </el-select>
+      <span class="form-tip" v-if="current">客户：{{ current.client || '—' }} · 合计 ¥{{ money(totalAmount) }}</span>
+    </div>
+
+    <div class="card">
+      <el-table :data="materials" v-loading="loading" empty-text="先选一张报价单（或在报价单里给工序挂算料规则）">
+        <el-table-column prop="name" label="材料" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="unit" label="单位" width="80" align="center" />
+        <el-table-column label="数量" width="110" align="right">
+          <template #default="{ row }">{{ row.qty }}</template>
+        </el-table-column>
+        <el-table-column label="单价" width="110" align="right">
+          <template #default="{ row }">{{ money(row.price) }}</template>
+        </el-table-column>
+        <el-table-column label="金额" width="120" align="right">
+          <template #default="{ row }"><span class="money pos">{{ money(row.amount) }}</span></template>
+        </el-table-column>
+      </el-table>
+      <div v-if="materials.length" style="margin-top: 10px; text-align: right">
+        材料合计：<span class="money pos">¥ {{ money(totalAmount) }}</span>
+      </div>
+    </div>
+
+    <!-- 算料规则弹窗 -->
+    <el-dialog v-model="rulesDialog" title="算料规则" width="760px" top="5vh">
+      <p class="form-tip" style="margin-top: 0">
+        报价单挑选工序时可选一条规则，接单后按「数量 × 系数 × (1+损耗%)」自动生成材料清单。
+      </p>
+
+      <div v-for="grp in groups" :key="grp.category" class="grp-block">
+        <div class="sub-title">{{ grp.category || '未分类' }}</div>
+        <el-collapse>
+          <el-collapse-item v-for="r in grp.rules" :key="r.id" :name="r.id">
+            <template #title>
+              <div class="grp-head">
+                <span class="grp-name">{{ r.name }}</span>
+                <el-tag size="small" :type="r.builtin ? 'info' : 'success'" effect="plain">
+                  {{ r.builtin ? '内置' : '自定义' }}
+                </el-tag>
+                <el-button v-if="!r.builtin" link type="danger" size="small" @click.stop="removeRule(r)">删除</el-button>
+              </div>
+            </template>
+            <div class="form-tip" v-if="r.note" style="margin-bottom: 6px">{{ r.note }}</div>
+            <el-table :data="r.items" size="small" border>
+              <el-table-column prop="material_name" label="材料" min-width="150" />
+              <el-table-column prop="unit" label="单位" width="70" align="center" />
+              <el-table-column label="每单位用量" width="110" align="right">
+                <template #default="{ row }">{{ row.factor }}</template>
+              </el-table-column>
+              <el-table-column label="损耗%" width="90" align="right">
+                <template #default="{ row }">{{ row.loss_rate }}%</template>
+              </el-table-column>
+            </el-table>
+          </el-collapse-item>
+        </el-collapse>
+      </div>
+
+      <el-divider content-position="left">新增自定义规则</el-divider>
+      <div style="display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap">
+        <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="分类（如：吊顶）" style="width: 180px">
+          <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+        </el-select>
+        <el-input v-model="form.name" placeholder="规则名，如：木饰面墙面" style="width: 220px" />
+      </div>
+      <div v-for="(it, i) in form.items" :key="i" class="rule-row">
+        <el-input v-model="it.material_name" placeholder="材料名" style="width: 200px" />
+        <el-input v-model="it.unit" placeholder="单位" style="width: 80px" />
+        <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 120px" />
+        <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 100px" />
+        <span class="form-tip">%</span>
+        <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
+      </div>
+      <el-button size="small" @click="form.items.push({ material_name: '', unit: '', factor: 1, loss_rate: 5 })">
+        + 加一行材料
+      </el-button>
+
+      <template #footer>
+        <el-button @click="rulesDialog = false">关闭</el-button>
+        <el-button type="primary" :loading="saving" @click="saveRule">保存自定义规则</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { api, type CalcRule, type Quotation } from '../api'
+import { money } from '../utils/format'
+
+const quotations = ref<Quotation[]>([])
+const quotationId = ref<number | undefined>(undefined)
+const current = ref<{ project_name: string; client: string } | null>(null)
+const materials = ref<{ name: string; unit: string; qty: number; price: number; amount: number }[]>([])
+const loading = ref(false)
+
+const rulesDialog = ref(false)
+const rules = ref<CalcRule[]>([])
+const saving = ref(false)
+const form = reactive<{
+  category: string
+  name: string
+  items: { material_name: string; unit: string; factor: number; loss_rate: number }[]
+}>({ category: '', name: '', items: [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }] })
+
+const totalAmount = computed(() => Number(materials.value.reduce((s, r) => s + r.amount, 0).toFixed(2)))
+const categories = computed(() => [...new Set(rules.value.map((r) => r.category).filter(Boolean))])
+const groups = computed(() => {
+  const map = new Map<string, CalcRule[]>()
+  for (const r of rules.value) {
+    const c = r.category || ''
+    if (!map.has(c)) map.set(c, [])
+    map.get(c)!.push(r)
+  }
+  return [...map.entries()]
+    .sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])))
+    .map(([category, list]) => ({ category, rules: list }))
+})
+
+async function loadQuotations() {
+  try {
+    quotations.value = await api.quotations()
+  } catch {
+    quotations.value = []
+  }
+}
+
+async function loadMaterials() {
+  current.value = null
+  materials.value = []
+  if (!quotationId.value) return
+  loading.value = true
+  try {
+    const r = await api.quotationMaterials(quotationId.value)
+    current.value = { project_name: r.project_name, client: r.client }
+    materials.value = r.items || []
+    if (!materials.value.length) ElMessage.info('这张报价单没有算料结果：给工序挂上算料规则后再试')
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function openRules() {
+  rulesDialog.value = true
+  await loadRules()
+}
+
+async function loadRules() {
+  try {
+    rules.value = await api.calcRules()
+  } catch {
+    rules.value = []
+  }
+}
+
+async function saveRule() {
+  if (!form.name.trim()) {
+    ElMessage.warning('请填写规则名')
+    return
+  }
+  const items = form.items.filter((x) => x.material_name.trim())
+  if (!items.length) {
+    ElMessage.warning('至少填一行材料')
+    return
+  }
+  saving.value = true
+  try {
+    await api.createCalcRule({ name: form.name.trim(), category: form.category.trim(), items })
+    ElMessage.success('规则已保存')
+    form.category = ''
+    form.name = ''
+    form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+    await loadRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeRule(r: CalcRule) {
+  try {
+    await ElMessageBox.confirm(`确定删除规则「${r.name}」？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await api.deleteCalcRule(r.id)
+    ElMessage.success('已删除')
+    await loadRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+onMounted(loadQuotations)
+</script>
+
+<style scoped>
+.grp-block {
+  margin-bottom: 12px;
+}
+.sub-title {
+  font-size: 13px;
+  color: #909399;
+  margin: 6px 0 8px;
+}
+.grp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.grp-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+.rule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+</style>

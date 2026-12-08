@@ -444,6 +444,13 @@ export const api = {
       {},
     ),
   quotation: (id: number) => get<Quotation>(`/api/quotations/${id}`),
+  quotationMaterials: (id: number) =>
+    get<{
+      quotation_id: number
+      project_name: string
+      client: string
+      items: { name: string; unit: string; qty: number; price: number; amount: number }[]
+    }>(`/api/quotations/${id}/materials`),
   createQuotation: (q: Partial<Quotation>) => post<Quotation>('/api/quotations', q),
   updateQuotation: (id: number, q: Partial<Quotation>) => put<{ status: string }>(`/api/quotations/${id}`, q),
   deleteQuotation: (id: number) => del<{ status: string }>(`/api/quotations/${id}`),

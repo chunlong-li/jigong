@@ -20,9 +20,9 @@
       <el-icon><PriceTag /></el-icon>
       <span>价格明细</span>
     </el-menu-item>
-    <el-menu-item index="/calc-rules">
+    <el-menu-item index="/calc">
       <el-icon><Files /></el-icon>
-      <span>算料规则</span>
+      <span>算料</span>
     </el-menu-item>
     <el-menu-item index="/customers">
       <el-icon><Avatar /></el-icon>
