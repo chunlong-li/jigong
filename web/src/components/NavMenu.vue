@@ -1,9 +1,5 @@
 <template>
   <el-menu class="gj-menu" :default-active="active" router @select="$emit('select')">
-    <el-menu-item index="/material-lists">
-      <el-icon><Box /></el-icon>
-      <span>材料清单</span>
-    </el-menu-item>
     <el-menu-item index="/">
       <el-icon><HomeFilled /></el-icon>
       <span>工作台</span>

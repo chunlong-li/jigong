@@ -1,21 +1,13 @@
 <template>
-  <div class="page">
-    <div class="page-header">
-      <div>
-        <h2 class="page-title">材料清单</h2>
-        <div class="page-sub">报价单接单时自动生成，可查看、导出 Excel</div>
-      </div>
-      <el-button @click="load">
-        <el-icon><Refresh /></el-icon>刷新
-      </el-button>
-    </div>
-
+  <div>
     <div class="card">
       <div class="toolbar">
         <el-input v-model="keyword" placeholder="搜索项目 / 客户 / 标题" clearable style="width: 260px">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
         <span class="form-tip">共 {{ filtered.length }} 份</span>
+        <el-button size="small" @click="load">刷新</el-button>
+        <span class="form-tip">报价单接单或开启「自动出材料清单」后在此生成</span>
       </div>
 
       <!-- 桌面表格 -->
@@ -56,7 +48,7 @@
             <el-button size="small" type="danger" text @click="remove(row)">删除</el-button>
           </div>
         </div>
-        <div v-if="!filtered.length" class="m-empty">还没有材料清单，报价单点「已接单」后自动生成</div>
+        <div v-if="!filtered.length" class="m-empty">还没有材料清单：报价单接单、或打开「自动出材料清单」开关后保存即可生成</div>
       </div>
     </div>
 

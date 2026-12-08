@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h2 class="page-title">算料</h2>
-        <div class="page-sub">选一张报价单，按其明细与算料规则自动生成材料清单</div>
+        <div class="page-sub">材料清单 · 按尺寸算料 · 按报价单算料</div>
       </div>
       <el-button @click="openRules">
         <el-icon><Setting /></el-icon>算料规则
@@ -11,6 +11,9 @@
     </div>
 
     <el-tabs v-model="tab">
+      <el-tab-pane label="材料清单" name="list">
+        <MaterialListPanel />
+      </el-tab-pane>
       <el-tab-pane label="按尺寸算料" name="size">
         <CalcSizePanel />
       </el-tab-pane>
@@ -122,11 +125,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import CalcSizePanel from './CalcSizePanel.vue'
+import MaterialListPanel from './MaterialListPanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRule, type Quotation } from '../api'
 import { money } from '../utils/format'
 
-const tab = ref<'size' | 'quote'>('size')
+const tab = ref<'list' | 'size' | 'quote'>('list')
 const quotations = ref<Quotation[]>([])
 const quotationId = ref<number | undefined>(undefined)
 const current = ref<{ project_name: string; client: string } | null>(null)
