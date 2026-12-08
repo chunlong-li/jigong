@@ -188,6 +188,32 @@ func seedCalcRules(db *sql.DB) error {
 			}
 		}
 	}
+	// 内置规则用到的材料，缺的补进价格明细（单价 0 待填）
+	_ = ensureMaterialsFromRules(db)
+	return nil
+}
+
+// ensureMaterialsFromRules 遍历所有规则的用料，缺失的材料自动建到价格明细。
+func ensureMaterialsFromRules(db *sql.DB) error {
+	rows, err := db.Query(`SELECT material_name, unit FROM calc_rule_items`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type kv struct{ name, unit string }
+	all := make([]kv, 0)
+	for rows.Next() {
+		var k kv
+		if err := rows.Scan(&k.name, &k.unit); err != nil {
+			return err
+		}
+		all = append(all, k)
+	}
+	for _, k := range all {
+		if err := ensureMaterialItem(db, k.name, k.unit); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -277,6 +303,7 @@ func (s *Server) createCalcRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	s.ensureCalcRuleMaterials(in.Items)
 	writeJSON(w, 200, map[string]any{"status": "ok", "id": id})
 }
 
@@ -426,5 +453,6 @@ func (s *Server) updateCalcRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	s.ensureCalcRuleMaterials(in.Items)
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
