@@ -22,7 +22,7 @@
     </el-menu-item>
     <el-menu-item index="/calc">
       <el-icon><Files /></el-icon>
-      <span>算料</span>
+      <span>算料与清单</span>
     </el-menu-item>
     <el-menu-item index="/customers">
       <el-icon><Avatar /></el-icon>

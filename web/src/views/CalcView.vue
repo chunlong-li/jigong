@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <h2 class="page-title">算料</h2>
+        <h2 class="page-title">算料与清单</h2>
         <div class="page-sub">材料清单 · 按尺寸算料 · 按报价单算料</div>
       </div>
       <el-button @click="openRules">
