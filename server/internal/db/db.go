@@ -150,6 +150,19 @@ CREATE TABLE IF NOT EXISTS price_items (
 );
 CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 
+CREATE TABLE IF NOT EXISTS material_rules (
+	id             INTEGER PRIMARY KEY AUTOINCREMENT,
+	labor_category TEXT NOT NULL DEFAULT '',
+	labor_name     TEXT NOT NULL,
+	material_id    INTEGER NOT NULL REFERENCES price_items(id) ON DELETE CASCADE,
+	factor         REAL NOT NULL DEFAULT 1,
+	loss_rate      REAL NOT NULL DEFAULT 0,
+	remark         TEXT NOT NULL DEFAULT '',
+	created_at     TEXT NOT NULL,
+	UNIQUE(labor_category, labor_name, material_id)
+);
+CREATE INDEX IF NOT EXISTS idx_material_rules_labor ON material_rules(labor_category, labor_name);
+
 CREATE TABLE IF NOT EXISTS materials (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

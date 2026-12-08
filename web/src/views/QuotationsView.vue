@@ -77,6 +77,32 @@
       </el-table>
     </div>
 
+    <el-dialog v-model="materialDialog" title="材料清单（按当前明细自动算）" width="720px" append-to-body>
+      <p class="form-tip" style="margin-top: 0">
+        按「工序数量 × 每单位用量 × (1+损耗%)」汇总；规则在「价格明细 → 施工 → 算料」里配置。
+      </p>
+      <el-table :data="materialList" size="small" border max-height="420" empty-text="当前明细没有可算的材料（先给工序配算料规则）">
+        <el-table-column prop="name" label="材料" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="spec" label="规格" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="unit" label="单位" width="70" align="center" />
+        <el-table-column label="数量" width="100" align="right">
+          <template #default="{ row }">{{ row.qty }}</template>
+        </el-table-column>
+        <el-table-column label="单价" width="100" align="right">
+          <template #default="{ row }">{{ money(row.price) }}</template>
+        </el-table-column>
+        <el-table-column label="金额" width="110" align="right">
+          <template #default="{ row }"><span class="money pos">{{ money(row.amount) }}</span></template>
+        </el-table-column>
+      </el-table>
+      <div style="margin-top: 10px; text-align: right">
+        材料合计：<span class="money pos">¥ {{ money(materialTotal) }}</span>
+      </div>
+      <template #footer>
+        <el-button @click="materialDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <PricePicker
       v-model="pickerOpen"
       :material-prices="materialPrices"
@@ -150,6 +176,9 @@
             <span class="form-tip">可选：{{ form.contract_type }} 的施工价格</span>
             <el-button size="small" type="primary" plain @click="pickerOpen = true">
               <el-icon><Plus /></el-icon>添加一行
+            </el-button>
+            <el-button size="small" type="success" plain @click="openMaterials">
+              <el-icon><Box /></el-icon>材料清单
             </el-button>
           </div>
         </div>
@@ -271,6 +300,40 @@ const saving = ref(false)
 const dialog = ref(false)
 const editing = ref(false)
 const pickerOpen = ref(false)
+const materialDialog = ref(false)
+const materialList = ref<{ name: string; spec: string; unit: string; qty: number; price: number; amount: number }[]>([])
+const materialTotal = computed(() => Number(materialList.value.reduce((s2, r) => s2 + r.amount, 0).toFixed(2)))
+
+async function openMaterials() {
+  try {
+    const rules = await api.materialRules()
+    const map = new Map<number, { name: string; spec: string; unit: string; qty: number; price: number; amount: number }>()
+    for (const it of form.items) {
+      if (!it.name || !it.name.includes('/')) continue
+      if (it.mode === 'material') continue
+      const [cat, nm] = it.name.split('/')
+      for (const r of rules) {
+        if (r.labor_category !== cat || r.labor_name !== nm) continue
+        const qty = Number(it.quantity || 0) * Number(r.factor || 0) * (1 + Number(r.loss_rate || 0) / 100)
+        const cur = map.get(r.material_id) || {
+          name: r.material_name,
+          spec: r.material_spec,
+          unit: r.material_unit,
+          qty: 0,
+          price: r.material_price,
+          amount: 0,
+        }
+        cur.qty = Number((cur.qty + qty).toFixed(3))
+        cur.amount = Number((cur.qty * cur.price).toFixed(2))
+        map.set(r.material_id, cur)
+      }
+    }
+    materialList.value = [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+    materialDialog.value = true
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
 const projects = ref<{ id: number; name: string }[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])

@@ -72,6 +72,20 @@ export interface PriceCategory {
   created_at: string
 }
 
+export interface MaterialRule {
+  id: number
+  labor_category: string
+  labor_name: string
+  material_id: number
+  material_name: string
+  material_spec: string
+  material_unit: string
+  material_price: number
+  factor: number
+  loss_rate: number
+  remark: string
+}
+
 export interface PriceItem {
   id: number
   kind: 'material' | 'labor' | 'budget'
@@ -346,6 +360,16 @@ export const api = {
     post<{ id: number; kind: string; name: string }>('/api/price-categories', { kind, name }),
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
+
+  materialRules: (laborCategory = '', laborName = '') => {
+    const qs = new URLSearchParams()
+    if (laborCategory) qs.set('labor_category', laborCategory)
+    if (laborName) qs.set('labor_name', laborName)
+    const q = qs.toString()
+    return get<MaterialRule[]>(`/api/material-rules${q ? `?${q}` : ''}`)
+  },
+  createMaterialRule: (r: Partial<MaterialRule>) => post<{ status: string }>('/api/material-rules', r),
+  deleteMaterialRule: (id: number) => del<{ status: string }>(`/api/material-rules/${id}`),
 
   priceItems: (kind = '', q = '', category = '') => {
     const p = new URLSearchParams({ kind })

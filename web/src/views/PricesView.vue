@@ -191,6 +191,49 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="ruleDialog" :title="'算料规则 · ' + (ruleLabor.category ? ruleLabor.category + ' / ' : '') + ruleLabor.name" width="640px">
+      <p class="form-tip" style="margin-top: 0">
+        报价单里填了这个工序的面积/数量后，会按「数量 × 系数 × (1+损耗%)」自动算出材料用量。
+      </p>
+      <el-table :data="rules" size="small" border empty-text="还没有用料规则">
+        <el-table-column prop="material_name" label="材料" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="material_spec" label="规格" width="120" show-overflow-tooltip />
+        <el-table-column prop="material_unit" label="单位" width="70" align="center" />
+        <el-table-column label="每单位用量" width="110" align="right">
+          <template #default="{ row }">{{ row.factor }}</template>
+        </el-table-column>
+        <el-table-column label="损耗%" width="90" align="right">
+          <template #default="{ row }">{{ row.loss_rate }}%</template>
+        </el-table-column>
+        <el-table-column label="操作" width="80" align="right">
+          <template #default="{ row }">
+            <el-button link type="danger" @click="removeRule(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-divider content-position="left">添加规则</el-divider>
+      <div class="rule-add">
+        <el-select v-model="ruleForm.material_id" filterable placeholder="选择材料" style="width: 220px">
+          <el-option
+            v-for="m in materialItems"
+            :key="m.id"
+            :label="`${m.name}${m.spec ? '（' + m.spec + '）' : ''}`"
+            :value="m.id"
+          />
+        </el-select>
+        <el-input-number v-model="ruleForm.factor" :min="0.001" :precision="3" :step="0.1" style="width: 130px" />
+        <span class="form-tip">每单位用量</span>
+        <el-input-number v-model="ruleForm.loss_rate" :min="0" :precision="1" :step="1" style="width: 110px" />
+        <span class="form-tip">% 损耗</span>
+        <el-button type="primary" :loading="ruleSaving" @click="addRule">添加</el-button>
+      </div>
+
+      <template #footer>
+        <el-button @click="ruleDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="catEditDialog" title="编辑分类" width="480px">
       <el-form label-width="80px">
         <el-form-item label="类型">
@@ -222,7 +265,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type PriceCategory, type PriceItem } from '../api'
+import { api, type MaterialRule, type PriceCategory, type PriceItem } from '../api'
 import { money } from '../utils/format'
 
 const list = ref<PriceItem[]>([])
@@ -393,6 +436,64 @@ async function remove(row: PriceItem) {
   }
 }
 
+// ---- 算料规则 ----
+const ruleDialog = ref(false)
+const ruleLabor = reactive({ category: '', name: '' })
+const rules = ref<MaterialRule[]>([])
+const ruleForm = reactive<Partial<MaterialRule>>({ material_id: 0, factor: 1, loss_rate: 5 })
+const ruleSaving = ref(false)
+
+async function openRules(row: PriceItem) {
+  ruleLabor.category = row.category || ''
+  ruleLabor.name = row.name
+  ruleDialog.value = true
+  await loadRules()
+}
+
+async function loadRules() {
+  try {
+    rules.value = await api.materialRules(ruleLabor.category, ruleLabor.name)
+  } catch {
+    rules.value = []
+  }
+}
+
+async function addRule() {
+  if (!ruleForm.material_id) {
+    ElMessage.warning('请选择材料')
+    return
+  }
+  ruleSaving.value = true
+  try {
+    await api.createMaterialRule({
+      labor_category: ruleLabor.category,
+      labor_name: ruleLabor.name,
+      material_id: ruleForm.material_id,
+      factor: ruleForm.factor || 1,
+      loss_rate: ruleForm.loss_rate || 0,
+    })
+    ElMessage.success('规则已保存')
+    ruleForm.material_id = 0
+    ruleForm.factor = 1
+    ruleForm.loss_rate = 5
+    await loadRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    ruleSaving.value = false
+  }
+}
+
+async function removeRule(row: MaterialRule) {
+  try {
+    await api.deleteMaterialRule(row.id)
+    ElMessage.success('已删除')
+    await loadRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
 const catEditDialog = ref(false)
 const catKind = ref<'material' | 'labor' | 'budget'>('labor')
 const catList = ref<PriceCategory[]>([])
@@ -463,6 +564,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.rule-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .price-collapse {
   border: none;
 }
