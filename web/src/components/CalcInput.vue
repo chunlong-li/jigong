@@ -20,9 +20,9 @@ const text = ref(props.modelValue ? String(props.modelValue) : '')
 watch(
   () => props.modelValue,
   (v) => {
-    // 外部改动时同步（避免覆盖用户正在输入的算式）
-    const cur = evalExpr(text.value)
-    if (cur !== v) text.value = v ? String(v) : ''
+    // 换了一条记录：直接显示新的值
+    const next = v === 0 || v === undefined || v === null ? '' : String(v)
+    if (evalExpr(text.value) !== v) text.value = next
   },
 )
 

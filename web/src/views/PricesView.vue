@@ -305,6 +305,8 @@ function openCreate(kind: 'material' | 'labor') {
     client_price: 0,
     price_only: 0,
     client_price_only: 0,
+    piece_len: 0,
+    piece_area: 0,
     remark: '',
   })
   dialog.value = true
@@ -323,6 +325,8 @@ function openEdit(row: PriceItem) {
     client_price: row.client_price,
     price_only: row.price_only,
     client_price_only: row.client_price_only,
+    piece_len: row.piece_len || 0,
+    piece_area: row.piece_area || 0,
     remark: row.remark,
   })
   dialog.value = true
