@@ -158,6 +158,7 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 	if x.ProjectID > 0 {
 		x.ProjectName = s.projectNameOf(x.ProjectID)
 	}
+	s.autoMaterialList(x)
 	writeJSON(w, 200, x)
 }
 
@@ -241,7 +242,7 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(`INSERT INTO quotation_items
 			(quotation_id, room, name, spec, unit, price_mode, calc_rule_id, quantity, unit_price, amount, sort_order)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-			id, it.Room, it.Name, it.Spec, it.Unit, it.PriceMode, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
+			id, it.Room, it.Name, it.Spec, it.Unit, it.PriceMode, it.CalcRuleID, it.Quantity, it.UnitPrice, it.Amount, it.SortOrder); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -250,6 +251,9 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	saved := x
+	saved.ID = id
+	s.autoMaterialList(saved)
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
 

@@ -201,6 +201,15 @@
             <el-button size="small" type="success" plain @click="openMaterials">
               <el-icon><Box /></el-icon>材料清单
             </el-button>
+            <el-switch
+              v-model="autoMaterials"
+              size="small"
+              inline-prompt
+              active-text="自动"
+              inactive-text="手动"
+              @change="onAutoMaterialsChange"
+            />
+            <span class="form-tip">保存时自动出材料清单（不接单也出）</span>
           </div>
         </div>
 
@@ -323,6 +332,25 @@ const dialog = ref(false)
 const editing = ref(false)
 const pickerOpen = ref(false)
 const materialDialog = ref(false)
+const autoMaterials = ref(false)
+
+async function loadAutoMaterials() {
+  try {
+    const st = await api.settings()
+    autoMaterials.value = st.quotation_auto_materials === '1'
+  } catch {
+    autoMaterials.value = false
+  }
+}
+
+async function onAutoMaterialsChange(v: any) {
+  try {
+    await api.saveSettings({ quotation_auto_materials: v ? '1' : '0' })
+    ElMessage.success(v ? '已开启：保存报价单自动出材料清单' : '已关闭自动出材料清单')
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
 const acceptMatDialog = ref(false)
 const acceptProject = ref('')
 const acceptMaterials = ref<{ name: string; unit: string; qty: number; price: number; amount: number }[]>([])

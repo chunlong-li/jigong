@@ -21,13 +21,15 @@ type MaterialList struct {
 	ProjectName string             `json:"project_name"`
 	Client      string             `json:"client"`
 	Total       float64            `json:"total"`
+	ItemCount   int                `json:"item_count"`
 	CreatedAt   string             `json:"created_at"`
 	Items       []MaterialListItem `json:"items"`
 }
 
 func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(`SELECT id, quotation_id, project_id, title, project_name, client, total, created_at
-		FROM material_lists ORDER BY id DESC LIMIT 500`)
+	rows, err := s.db.Query(`SELECT m.id, m.quotation_id, m.project_id, m.title, m.project_name, m.client, m.total, m.created_at,
+		(SELECT COUNT(*) FROM material_list_items i WHERE i.list_id = m.id)
+		FROM material_lists m ORDER BY m.id DESC LIMIT 500`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -36,7 +38,7 @@ func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
 	out := make([]MaterialList, 0)
 	for rows.Next() {
 		var x MaterialList
-		if err := rows.Scan(&x.ID, &x.QuotationID, &x.ProjectID, &x.Title, &x.ProjectName, &x.Client, &x.Total, &x.CreatedAt); err != nil {
+		if err := rows.Scan(&x.ID, &x.QuotationID, &x.ProjectID, &x.Title, &x.ProjectName, &x.Client, &x.Total, &x.CreatedAt, &x.ItemCount); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -166,4 +168,58 @@ func str(v any) string {
 		return s
 	}
 	return ""
+}
+
+// upsertMaterialList 重新生成某报价单的材料清单（覆盖旧的）。
+func (s *Server) upsertMaterialList(q Quotation, projectID int64, projectName string, mats []map[string]any) error {
+	if _, err := s.db.Exec(`DELETE FROM material_list_items WHERE list_id IN
+		(SELECT id FROM material_lists WHERE quotation_id = ?)`, q.ID); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`DELETE FROM material_lists WHERE quotation_id = ?`, q.ID); err != nil {
+		return err
+	}
+	if len(mats) == 0 {
+		return nil
+	}
+	title := q.ProjectName
+	if title == "" {
+		title = q.QuoteNo
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var total float64
+	for _, m := range mats {
+		total += toFloat(m["amount"])
+	}
+	var id int64
+	if err := tx.QueryRow(`INSERT INTO material_lists
+		(quotation_id, project_id, title, project_name, client, total, created_at)
+		VALUES (?,?,?,?,?,?,?) RETURNING id`,
+		q.ID, projectID, title, projectName, q.Client, round2(total), now()).Scan(&id); err != nil {
+		return err
+	}
+	for i, m := range mats {
+		if _, err := tx.Exec(`INSERT INTO material_list_items (list_id, name, unit, qty, price, amount, sort_order)
+			VALUES (?,?,?,?,?,?,?)`,
+			id, str(m["name"]), str(m["unit"]), toFloat(m["qty"]), toFloat(m["price"]), toFloat(m["amount"]), i); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// autoMaterialList 开关打开时，保存报价单即生成材料清单。
+func (s *Server) autoMaterialList(q Quotation) {
+	if !s.settingOn("quotation_auto_materials") {
+		return
+	}
+	mats := s.computeQuotationMaterials(q)
+	if len(mats) == 0 {
+		return
+	}
+	_ = s.upsertMaterialList(q, q.ProjectID, q.ProjectName, mats)
 }

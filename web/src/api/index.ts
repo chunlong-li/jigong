@@ -88,6 +88,7 @@ export interface MaterialList {
   project_name: string
   client: string
   total: number
+  item_count: number
   created_at: string
   items: MaterialListItem[]
 }
@@ -409,6 +410,9 @@ export const api = {
     post<{ id: number; kind: string; name: string }>('/api/price-categories', { kind, name }),
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
+
+  settings: () => get<Record<string, string>>('/api/settings'),
+  saveSettings: (kv: Record<string, string>) => put<{ status: string }>('/api/settings', kv),
 
   materialLists: () => get<MaterialList[]>('/api/material-lists'),
   materialList: (id: number) => get<MaterialList>(`/api/material-lists/${id}`),

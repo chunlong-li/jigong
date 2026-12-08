@@ -24,7 +24,7 @@
         <el-table-column prop="project_name" label="项目" min-width="160" show-overflow-tooltip />
         <el-table-column prop="client" label="客户" width="130" show-overflow-tooltip />
         <el-table-column label="材料项" width="90" align="center">
-          <template #default="{ row }">{{ row.items?.length || 0 }}</template>
+          <template #default="{ row }">{{ row.item_count || 0 }}</template>
         </el-table-column>
         <el-table-column label="金额" width="130" align="right">
           <template #default="{ row }"><span class="money pos">{{ money(row.total) }}</span></template>
@@ -48,7 +48,7 @@
           </div>
           <div class="m-card-row" v-if="row.project_name"><span>项目</span><b>{{ row.project_name }}</b></div>
           <div class="m-card-row" v-if="row.client"><span>客户</span><b>{{ row.client }}</b></div>
-          <div class="m-card-row"><span>材料项</span><b>{{ row.items?.length || 0 }}</b></div>
+          <div class="m-card-row"><span>材料项</span><b>{{ row.item_count || 0 }}</b></div>
           <div class="m-card-row"><span>时间</span><b>{{ row.created_at }}</b></div>
           <div class="m-card-actions">
             <el-button size="small" @click="view(row)">查看</el-button>

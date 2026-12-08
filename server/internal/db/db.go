@@ -150,6 +150,11 @@ CREATE TABLE IF NOT EXISTS price_items (
 );
 CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 
+CREATE TABLE IF NOT EXISTS app_settings (
+	k TEXT PRIMARY KEY,
+	v TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS material_lists (
 	id           INTEGER PRIMARY KEY AUTOINCREMENT,
 	quotation_id INTEGER NOT NULL DEFAULT 0,
