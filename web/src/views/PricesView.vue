@@ -126,6 +126,14 @@
           <el-input v-model="form.unit" placeholder="吨 / 方 / ㎡ / 米" style="width: 160px" />
         </el-form-item>
         <template v-if="form.kind === 'material'">
+          <el-form-item label="每件长度">
+            <el-input-number v-model="form.piece_len" :min="0" :precision="2" :step="0.5" style="width: 140px" />
+            <span class="form-tip" style="margin-left: 8px">米/件（龙骨等条材，算料按此换根数）</span>
+          </el-form-item>
+          <el-form-item label="每件面积">
+            <el-input-number v-model="form.piece_area" :min="0" :precision="4" :step="0.1" style="width: 140px" />
+            <span class="form-tip" style="margin-left: 8px">㎡/张（板材，如 1.22×2.44=2.976）</span>
+          </el-form-item>
           <el-form-item label="单价(元)">
             <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 100%" />
           </el-form-item>
@@ -214,6 +222,8 @@ const form = reactive<Partial<PriceItem>>({
   client_price: 0,
   price_only: 0,
   client_price_only: 0,
+  piece_len: 0,
+  piece_area: 0,
   remark: '',
 })
 

@@ -44,6 +44,9 @@ func main() {
 	defer database.Close()
 
 	api.Version = Version
+	if err := api.SeedPieceSpecs(database); err != nil {
+		log.Printf("[init] 材料规格补全失败: %v", err)
+	}
 	if err := api.SeedCalcRules(database); err != nil {
 		log.Printf("[init] 算料规则种子失败: %v", err)
 	}

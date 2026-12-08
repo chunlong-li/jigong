@@ -10,10 +10,19 @@ export interface CalcResult {
   note: string
 }
 
-const SHEET = 1.22 * 2.44 // 2.976
+export const DEFAULT_SHEET_AREA = 1.22 * 2.44 // 2.976 ㎡/张
+
+export interface CalcSpec {
+  sheetArea: number                 // 板材每张面积（㎡）
+  pieceLen: (name: string) => number // 每根/每件长度（米），0 表示不换算
+}
+
+export const DEFAULT_SPEC: CalcSpec = {
+  sheetArea: DEFAULT_SHEET_AREA,
+  pieceLen: () => 0,
+}
 
 const round = (v: number, p = 2) => Number(v.toFixed(p))
-const sheetSheets = (area: number, k: number) => Math.ceil((area * k) / SHEET)
 
 export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'wall', name: '轻钢龙骨隔墙', unit: '㎡' },
@@ -77,8 +86,9 @@ export const DEFAULT_PARAMS: CalcParams = {
   back: 1,
 }
 
-export function computeCalc(kind: CalcKind, p: CalcParams): CalcResult {
+function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResult {
   const k = 1 + (Number(p.waste) || 0) / 100
+  const sheetSheets = (area: number, kk: number) => Math.ceil((area * kk) / sheetArea)
 
   if (kind === 'wall') {
     const L = +p.L || 0
@@ -285,4 +295,17 @@ export function computeCalc(kind: CalcKind, p: CalcParams): CalcResult {
     mats,
     note: `宽${W / 1000}×高${H / 1000}×深${D / 1000}·${bays}格·层板${shelf}·门${door}`,
   }
+}
+
+// 对外入口：按材料规格换算（长度→根数、板材按实际面积）
+export function computeCalc(kind: CalcKind, p: CalcParams, spec: CalcSpec = DEFAULT_SPEC): CalcResult {
+  const sheetArea = spec.sheetArea > 0 ? spec.sheetArea : DEFAULT_SHEET_AREA
+  const r = computeCore(kind, p, sheetArea)
+  r.mats = r.mats.map((m) => {
+    if (m.unit !== 'm') return m
+    const len = spec.pieceLen(m.name)
+    if (!(len > 0)) return m
+    return { name: m.name, qty: Math.ceil(m.qty / len), unit: '根' }
+  })
+  return r
 }

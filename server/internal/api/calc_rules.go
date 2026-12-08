@@ -188,8 +188,9 @@ func seedCalcRules(db *sql.DB) error {
 			}
 		}
 	}
-	// 内置规则用到的材料，缺的补进价格明细（单价 0 待填）
+	// 内置规则用到的材料，缺的补进价格明细（单价 0 待填），再补每件规格
 	_ = ensureMaterialsFromRules(db)
+	_ = fillPieceSpecs(db)
 	return nil
 }
 

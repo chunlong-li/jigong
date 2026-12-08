@@ -730,6 +730,15 @@ func migrateWorkers(d *sql.DB) error {
 		}
 	}
 
+	if cols, err := tableColumns(d, "price_items"); err == nil && !cols["piece_len"] {
+		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN piece_len REAL NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN piece_area REAL NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+
 	// 删除误加的「材料预算」价目数据（该分类已废弃）
 	if _, err := d.Exec(`DELETE FROM price_items WHERE kind = 'budget'`); err != nil {
 		return err

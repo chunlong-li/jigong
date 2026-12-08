@@ -14,8 +14,10 @@ func ensureMaterialItem(db *sql.DB, name, unit string) error {
 	if cnt > 0 {
 		return nil
 	}
-	_, err := db.Exec(`INSERT INTO price_items (kind, category, name, spec, unit, price, client_price, price_only, client_price_only, remark, created_at)
-		VALUES ('material', '算料', ?, '', ?, 0, 0, 0, 0, '算料规则自动建，待填价格', ?)`, name, unit, now())
+	pl, pa := defaultPiece(name)
+	_, err := db.Exec(`INSERT INTO price_items (kind, category, name, spec, unit, price, client_price, price_only, client_price_only, piece_len, piece_area, remark, created_at)
+		VALUES ('material', '算料', ?, '', ?, 0, 0, 0, 0, ?, ?, '算料规则自动建，待填价格', ?)`,
+		name, unit, pl, pa, now())
 	return err
 }
 

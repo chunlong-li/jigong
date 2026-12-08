@@ -168,7 +168,16 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRoom } from '../api'
-import { DEFAULT_PARAMS, KINDS, computeCalc, type CalcKind, type CalcParams } from '../utils/calcSize'
+import {
+  DEFAULT_PARAMS,
+  DEFAULT_SPEC,
+  KINDS,
+  computeCalc,
+  type CalcKind,
+  type CalcParams,
+  type CalcSpec,
+} from '../utils/calcSize'
+import type { PriceItem } from '../api'
 
 const kind = ref<CalcKind>('ceil')
 const p = reactive<CalcParams>({ ...DEFAULT_PARAMS })
@@ -176,7 +185,27 @@ const roomName = ref('')
 const rooms = ref<CalcRoom[]>([])
 const totalMats = ref<{ name: string; qty: number; unit: string }[]>([])
 
-const result = computed(() => computeCalc(kind.value, p))
+// 材料规格（每根长度 / 每张面积）
+const materials = ref<PriceItem[]>([])
+const spec = computed<CalcSpec>(() => {
+  const norm = (n: string) => n.replace(/\s+/g, '').replace(/[（(].*?[)）]/g, '')
+  const find = (name: string) => {
+    const target = norm(name)
+    const exact = materials.value.find((m) => norm(m.name) === target)
+    if (exact) return exact
+    const hit = materials.value.find((m) => target.includes(norm(m.name)) || norm(m.name).includes(target.split(' ')[0]))
+    return hit
+  }
+  return {
+    sheetArea: (() => {
+      const b = materials.value.find((m) => m.piece_area > 0 && /石膏板|9厘|背板|生态板/.test(m.name))
+      return b?.piece_area || DEFAULT_SPEC.sheetArea
+    })(),
+    pieceLen: (name: string) => find(name)?.piece_len || 0,
+  }
+})
+
+const result = computed(() => computeCalc(kind.value, p, spec.value))
 
 function kindName(k: string) {
   return KINDS.find((x) => x.key === k)?.name || k
@@ -249,7 +278,7 @@ function sumAll() {
     } catch {
       continue
     }
-    const res = computeCalc(r.kind as CalcKind, params)
+    const res = computeCalc(r.kind as CalcKind, params, spec.value)
     for (const m of res.mats) {
       const key = m.name + '|' + m.unit
       const cur = map.get(key) || { name: m.name, qty: 0, unit: m.unit }
@@ -261,7 +290,17 @@ function sumAll() {
   ElMessage.success(`已汇总 ${rooms.value.length} 条`)
 }
 
-onMounted(loadRooms)
+async function loadMaterials() {
+  try {
+    materials.value = await api.priceItems('material')
+  } catch {
+    materials.value = []
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadRooms(), loadMaterials()])
+})
 </script>
 
 <style scoped>

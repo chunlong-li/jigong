@@ -68,6 +68,8 @@ type PriceItem struct {
 	ClientPrice float64 `json:"client_price"`
 	PriceOnly float64 `json:"price_only"`
 	ClientPriceOnly float64 `json:"client_price_only"`
+	PieceLen  float64 `json:"piece_len"`
+	PieceArea float64 `json:"piece_area"`
 	Remark    string  `json:"remark"`
 	CreatedAt string  `json:"created_at"`
 }
