@@ -297,7 +297,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type Customer, type PriceItem, type Quotation } from '../api'
+import { api, type CalcRule, type Customer, type PriceItem, type Quotation } from '../api'
 import { money, today } from '../utils/format'
 import PricePicker, { type PickedRow } from '../components/PricePicker.vue'
 import { useIsMobile } from '../composables/useIsMobile'
@@ -331,36 +331,44 @@ const materialTotal = computed(() => Number(materialList.value.reduce((s2, r) =>
 
 async function openMaterials() {
   try {
-    const rules = await api.materialRules()
-    const map = new Map<number, { name: string; spec: string; unit: string; qty: number; price: number; amount: number }>()
+    const rules = await api.calcRules()
+    const byId = new Map<number, CalcRule>()
+    for (const r of rules) byId.set(r.id, r)
+
+    const map = new Map<string, { name: string; unit: string; qty: number; price: number; amount: number }>()
+    let used = 0
     for (const it of form.items) {
-      if (!it.name || !it.name.includes('/')) continue
-      if (it.mode === 'material') continue
-      const [cat, nm] = it.name.split('/')
-      for (const r of rules) {
-        if (r.labor_category !== cat || r.labor_name !== nm) continue
-        const qty = Number(it.quantity || 0) * Number(r.factor || 0) * (1 + Number(r.loss_rate || 0) / 100)
-        const cur = map.get(r.material_id) || {
-          name: r.material_name,
-          spec: r.material_spec,
-          unit: r.material_unit,
+      if (!it.calc_rule_id) continue
+      const rule = byId.get(it.calc_rule_id)
+      if (!rule) continue
+      used++
+      for (const ri of rule.items) {
+        const qty = Number(it.quantity || 0) * Number(ri.factor || 0) * (1 + Number(ri.loss_rate || 0) / 100)
+        const key = ri.material_name + '|' + ri.unit
+        const cur = map.get(key) || {
+          name: ri.material_name,
+          unit: ri.unit,
           qty: 0,
-          price: r.material_price,
+          price: materialPrices.value.find((m) => m.name === ri.material_name)?.price || 0,
           amount: 0,
         }
         cur.qty = Number((cur.qty + qty).toFixed(3))
         cur.amount = Number((cur.qty * cur.price).toFixed(2))
-        map.set(r.material_id, cur)
+        map.set(key, cur)
       }
     }
     materialList.value = [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+    if (!used) {
+      ElMessage.info('还没有给明细挂算料规则：添加一行时选一条「算料规则」')
+    }
     materialDialog.value = true
   } catch (e: any) {
     ElMessage.error(e.message)
   }
 }
+
 const projects = ref<{ id: number; name: string }[]>([])
-const calcRules = ref<{ id: number; name: string; builtin: boolean }[]>([])
+const calcRules = ref<CalcRule[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
