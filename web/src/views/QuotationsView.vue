@@ -77,6 +77,26 @@
       </el-table>
     </div>
 
+    <el-dialog v-model="acceptMatDialog" :title="'接单材料清单 · ' + acceptProject" width="680px" append-to-body>
+      <p class="form-tip" style="margin-top: 0">按报价单明细与所选算料规则自动汇总，可据此备料。</p>
+      <el-table :data="acceptMaterials" size="small" border max-height="420">
+        <el-table-column prop="name" label="材料" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="unit" label="单位" width="70" align="center" />
+        <el-table-column label="数量" width="100" align="right">
+          <template #default="{ row }">{{ row.qty }}</template>
+        </el-table-column>
+        <el-table-column label="单价" width="100" align="right">
+          <template #default="{ row }">{{ money(row.price) }}</template>
+        </el-table-column>
+        <el-table-column label="金额" width="110" align="right">
+          <template #default="{ row }"><span class="money pos">{{ money(row.amount) }}</span></template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button type="primary" @click="acceptMatDialog = false">知道了</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="materialDialog" title="材料清单（按当前明细自动算）" width="720px" append-to-body>
       <p class="form-tip" style="margin-top: 0">
         按「工序数量 × 每单位用量 × (1+损耗%)」汇总；规则在「价格明细 → 施工 → 算料」里配置。
@@ -108,6 +128,7 @@
       :material-prices="materialPrices"
       :labor-prices="laborPrices"
       :projects="projects"
+      :calc-rules="calcRules"
       :worker-rate="(w: any) => (form.quote_type === '同行报价' ? w.internal_rate : w.external_rate)"
       @add="onPicked"
       @manual="addItem"
@@ -289,6 +310,7 @@ interface ItemRow {
   spec: string
   unit: string
   mode: string
+  calc_rule_id: number
   quantity: number
   unit_price: number
   path: string[]
@@ -301,6 +323,9 @@ const dialog = ref(false)
 const editing = ref(false)
 const pickerOpen = ref(false)
 const materialDialog = ref(false)
+const acceptMatDialog = ref(false)
+const acceptProject = ref('')
+const acceptMaterials = ref<{ name: string; unit: string; qty: number; price: number; amount: number }[]>([])
 const materialList = ref<{ name: string; spec: string; unit: string; qty: number; price: number; amount: number }[]>([])
 const materialTotal = computed(() => Number(materialList.value.reduce((s2, r) => s2 + r.amount, 0).toFixed(2)))
 
@@ -335,6 +360,7 @@ async function openMaterials() {
   }
 }
 const projects = ref<{ id: number; name: string }[]>([])
+const calcRules = ref<{ id: number; name: string; builtin: boolean }[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
@@ -504,11 +530,12 @@ function onContractTypeChange() {
 
 async function loadPrices() {
   try {
-    ;[materialPrices.value, laborPrices.value, projects.value, workers.value] = await Promise.all([
+    ;[materialPrices.value, laborPrices.value, projects.value, workers.value, calcRules.value] = await Promise.all([
       api.priceItems('material'),
       api.priceItems('labor'),
       api.projects(),
       api.workers(),
+      api.calcRules(),
     ])
   } catch {
     /* ignore */
@@ -567,10 +594,12 @@ async function openEdit(row: Quotation) {
         spec: it.spec,
         unit: it.unit,
         price_mode: it.mode || '',
+        calc_rule_id: it.calc_rule_id || 0,
         quantity: it.quantity,
         unit_price: it.unit_price,
         path: pathOf(it.name, it.price_mode),
         mode: it.price_mode || (it.name.includes('/') ? 'material' : ''),
+        calc_rule_id: it.calc_rule_id || 0,
       })),
     })
     customerPick.value = full.client || ''
@@ -588,6 +617,7 @@ function onPicked(row: PickedRow) {
     spec: row.size,
     unit: row.unit,
     mode: row.mode,
+    calc_rule_id: row.calc_rule_id || 0,
     path: row.path,
     quantity: row.quantity,
     unit_price: row.unit_price,
@@ -626,6 +656,7 @@ async function save() {
         spec: it.spec,
         unit: it.unit,
         price_mode: it.mode || '',
+        calc_rule_id: it.calc_rule_id || 0,
         quantity: it.quantity,
         unit_price: it.unit_price,
         amount: Number((Number(it.quantity || 0) * Number(it.unit_price || 0)).toFixed(2)),
@@ -660,6 +691,11 @@ async function accept(row: Quotation) {
   try {
     const r = await api.acceptQuotation(row.id)
     ElMessage.success(`已接单，已新建项目「${r.project_name}」`)
+    if (r.materials && r.materials.length) {
+      acceptMaterials.value = r.materials
+      acceptProject.value = r.project_name
+      acceptMatDialog.value = true
+    }
     await load()
   } catch (e: any) {
     ElMessage.error(e.message)

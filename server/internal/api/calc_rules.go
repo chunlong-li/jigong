@@ -22,46 +22,84 @@ type CalcRule struct {
 	Items   []CalcRuleItem `json:"items"`
 }
 
-// seedCalcRules 内置常见算料规则（首次启动写入，之后不动）。
+// seedCalcRules 内置常见算料规则（首次写入；新增条目在升级时补齐，不重复）。
 func seedCalcRules(db *sql.DB) error {
+	type row struct {
+		name   string
+		unit   string
+		factor float64
+		loss   float64
+	}
 	seeds := []struct {
 		name string
 		note string
-		rows [][3]any // 材料名、单位、系数、损耗（用 any 简化）
+		rows []row
 	}{
-		{"石膏板平顶", "每 1 ㎡ 吊顶面积的用料", [][3]any{
-			{"纸面石膏板", "张", 0.36}, {"主龙骨", "根", 1.2}, {"副龙骨", "根", 2.6}, {"吊杆", "根", 1.2},
+		{"石膏板平顶（单层）", "每 1 ㎡ 吊顶面积", []row{
+			{"纸面石膏板", "张", 0.36, 5},
+			{"主龙骨", "根", 1.2, 3},
+			{"副龙骨", "根", 2.6, 3},
+			{"吊杆", "根", 1.2, 2},
+			{"自攻钉", "盒", 0.02, 5},
 		}},
-		{"轻钢龙骨隔墙", "每 1 ㎡ 墙面", [][3]any{
-			{"纸面石膏板", "张", 0.75}, {"竖向龙骨", "根", 1.5}, {"穿心龙骨", "根", 0.8},
+		{"石膏板平顶（双层）", "每 1 ㎡ 吊顶面积，板两层", []row{
+			{"纸面石膏板", "张", 0.72, 8},
+			{"主龙骨", "根", 1.2, 3},
+			{"副龙骨", "根", 2.6, 3},
+			{"吊杆", "根", 1.2, 2},
+			{"自攻钉", "盒", 0.04, 5},
 		}},
-		{"墙面乳胶漆", "每 1 ㎡ 墙面（两遍）", [][3]any{
-			{"乳胶漆", "kg", 0.35}, {"腻子粉", "kg", 1.5}, {"砂纸", "张", 0.5},
+		{"木龙骨吊顶", "每 1 ㎡ 吊顶面积（木龙骨 30×40，间距 400）", []row{
+			{"木龙骨", "米", 3.5, 5},
+			{"纸面石膏板", "张", 0.36, 5},
+			{"9厘底板", "张", 0.36, 5},
+			{"自攻钉", "盒", 0.03, 5},
 		}},
-		{"铺地砖", "每 1 ㎡ 地面", [][3]any{
-			{"瓷砖", "㎡", 1.05}, {"水泥", "kg", 15}, {"中砂", "m³", 0.03},
+		{"轻钢龙骨隔墙", "每 1 ㎡ 墙面", []row{
+			{"纸面石膏板", "张", 0.75, 5},
+			{"竖向龙骨", "根", 1.5, 3},
+			{"穿心龙骨", "根", 0.8, 3},
 		}},
-		{"柜体制作", "每 1 ㎡ 柜体投影面积", [][3]any{
-			{"生态板", "张", 0.35}, {"封边条", "米", 6}, {"背板", "张", 0.12},
+		{"墙面乳胶漆", "每 1 ㎡ 墙面（两遍）", []row{
+			{"乳胶漆", "kg", 0.35, 5},
+			{"腻子粉", "kg", 1.5, 5},
+			{"砂纸", "张", 0.5, 5},
+		}},
+		{"铺地砖", "每 1 ㎡ 地面", []row{
+			{"瓷砖", "㎡", 1.05, 5},
+			{"水泥", "kg", 15, 5},
+			{"中砂", "m³", 0.03, 5},
+		}},
+		{"柜体制作（含9厘底板）", "每 1 ㎡ 柜体投影面积", []row{
+			{"生态板", "张", 0.35, 8},
+			{"9厘底板", "张", 0.20, 5},
+			{"背板", "张", 0.12, 5},
+			{"封边条", "米", 6, 5},
 		}},
 	}
 	for _, sd := range seeds {
 		var id int64
-		err := db.QueryRow(`SELECT id FROM calc_rules WHERE name = ? AND builtin = 1`, sd.name).Scan(&id)
-		if err == nil {
-			continue
-		}
-		if err != sql.ErrNoRows {
+		err := db.QueryRow(`SELECT id FROM calc_rules WHERE name = ?`, sd.name).Scan(&id)
+		if err == sql.ErrNoRows {
+			if err := db.QueryRow(`INSERT INTO calc_rules (name, note, builtin, created_at)
+				VALUES (?,?,1,?) RETURNING id`, sd.name, sd.note, now()).Scan(&id); err != nil {
+				return err
+			}
+		} else if err != nil {
 			return err
 		}
-		if err := db.QueryRow(`INSERT INTO calc_rules (name, note, builtin, created_at)
-			VALUES (?,?,1,?) RETURNING id`, sd.name, sd.note, now()).Scan(&id); err != nil {
-			return err
-		}
+		// 补齐缺失的材料条目（升级时新增的规则行）
 		for i, r := range sd.rows {
-			loss := 3.0
+			var cnt int
+			if err := db.QueryRow(`SELECT COUNT(*) FROM calc_rule_items WHERE rule_id = ? AND material_name = ?`,
+				id, r.name).Scan(&cnt); err != nil {
+				return err
+			}
+			if cnt > 0 {
+				continue
+			}
 			if _, err := db.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, factor, loss_rate, sort_order)
-				VALUES (?,?,?,?,?,?)`, id, r[0], r[1], r[2], loss, i); err != nil {
+				VALUES (?,?,?,?,?,?)`, id, r.name, r.unit, r.factor, r.loss, i); err != nil {
 				return err
 			}
 		}

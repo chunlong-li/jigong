@@ -72,6 +72,22 @@ export interface PriceCategory {
   created_at: string
 }
 
+export interface CalcRuleItem {
+  id?: number
+  material_name: string
+  unit: string
+  factor: number
+  loss_rate: number
+}
+
+export interface CalcRule {
+  id: number
+  name: string
+  note: string
+  builtin: boolean
+  items: CalcRuleItem[]
+}
+
 export interface MaterialRule {
   id: number
   labor_category: string
@@ -164,6 +180,7 @@ export interface QuotationItem {
   spec: string
   unit: string
   price_mode?: string
+  calc_rule_id?: number
   quantity: number
   unit_price: number
   amount: number
@@ -201,6 +218,7 @@ export interface SettlementItem {
   spec: string
   unit: string
   price_mode?: string
+  calc_rule_id?: number
   quantity: number
   unit_price: number
   amount: number
@@ -361,6 +379,10 @@ export const api = {
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
 
+  calcRules: () => get<CalcRule[]>('/api/calc-rules'),
+  createCalcRule: (r: Partial<CalcRule>) => post<{ status: string; id: number }>('/api/calc-rules', r),
+  deleteCalcRule: (id: number) => del<{ status: string }>(`/api/calc-rules/${id}`),
+
   materialRules: (laborCategory = '', laborName = '') => {
     const qs = new URLSearchParams()
     if (laborCategory) qs.set('labor_category', laborCategory)
@@ -410,7 +432,13 @@ export const api = {
   },
   completeQuotation: (id: number) => post<Quotation>(`/api/quotations/${id}/complete`, {}),
   acceptQuotation: (id: number) =>
-    post<{ status: string; project_id: number; project_name: string; client: string }>(
+    post<{
+      status: string
+      project_id: number
+      project_name: string
+      client: string
+      materials?: { name: string; unit: string; qty: number; price: number; amount: number }[]
+    }>(
       `/api/quotations/${id}/accept`,
       {},
     ),

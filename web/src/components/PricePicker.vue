@@ -149,6 +149,11 @@
         <el-form-item label="备注">
           <el-input v-model="draft.room" placeholder="如：客厅 / 张三（可不填）" />
         </el-form-item>
+        <el-form-item label="算料规则" v-if="calcRules && calcRules.length">
+          <el-select v-model="draft.calc_rule_id" clearable filterable placeholder="选择算料规则（接单时自动算材料，可不选）" style="width: 100%">
+            <el-option v-for="cr in calcRules" :key="cr.id" :label="cr.name" :value="cr.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="尺寸">
           <el-input v-model="draft.size" placeholder="可输入算式，如 5*6=30" @change="onSize" />
         </el-form-item>
@@ -201,6 +206,7 @@ export interface PickedRow {
   unit_price: number
   mode: string
   path: string[]
+  calc_rule_id: number
 }
 
 const props = defineProps<{
@@ -208,6 +214,7 @@ const props = defineProps<{
   materialPrices: PriceItem[]
   laborPrices: PriceItem[]
   projects?: { id: number; name: string }[]
+  calcRules?: { id: number; name: string }[]
   workers?: { id: number; name: string; internal_rate: number; external_rate: number }[]
   // 取员工单价（报价单/结算单口径不同）
   workerRate?: (w: { internal_rate: number; external_rate: number }) => number
@@ -256,6 +263,7 @@ const draft = reactive<PickedRow>({
   unit_price: 0,
   mode: '',
   path: [],
+  calc_rule_id: 0,
 })
 
 watch(
@@ -338,6 +346,7 @@ function pick(it: Item, mode: 'all' | 'only' | 'material', price: number) {
   draft.size = ''
   draft.quantity = 1
   draft.unit_price = price
+  draft.calc_rule_id = 0
   draft.path =
     it.kind === 'material'
       ? ['material', it.category || '未分类', it.name]
