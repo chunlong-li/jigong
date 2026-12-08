@@ -10,6 +10,9 @@
         <el-button @click="openCreate('labor')">
           <el-icon><Plus /></el-icon>添加工序
         </el-button>
+        <el-button @click="openCreate('budget')">
+          <el-icon><Plus /></el-icon>添加材料预算
+        </el-button>
         <el-button type="primary" @click="openCreate('material')">
           <el-icon><Plus /></el-icon>添加材料
         </el-button>
@@ -40,6 +43,33 @@
               <el-table-column prop="unit" label="单位" width="80" align="center" />
               <el-table-column label="单价(元)" width="110" align="right">
                 <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
+              </el-table-column>
+              <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+              <el-table-column label="操作" width="120" align="right">
+                <template #default="{ row }">
+                  <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                  <el-button link type="danger" @click="remove(row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-collapse-item>
+
+        <el-collapse-item v-if="budgetItems.length" name="budget">
+          <template #title>
+            <div class="grp-head">
+              <span class="grp-name">材料预算</span>
+              <el-tag size="small" type="danger" effect="plain">{{ budgetItems.length }}</el-tag>
+            </div>
+          </template>
+          <div v-for="sub in budgetGroups" :key="sub.category" class="sub-group">
+            <div class="sub-title" v-if="sub.category">{{ sub.category }}</div>
+            <el-table :data="sub.items" size="small" border>
+              <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip />
+              <el-table-column prop="unit" label="单位" width="80" align="center" />
+              <el-table-column label="预算单价(元)" width="120" align="right">
+                <template #default="{ row }"><span class="money warn">{{ money(row.price) }}</span></template>
               </el-table-column>
               <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
               <el-table-column label="操作" width="120" align="right">
@@ -84,7 +114,7 @@
           </el-table>
         </el-collapse-item>
 
-        <div v-if="!materialItems.length && !laborGroups.length" class="m-empty">
+        <div v-if="!materialItems.length && !laborGroups.length && !budgetItems.length" class="m-empty">
           还没有价格条目，点右上角「添加材料 / 添加工序」
         </div>
       </el-collapse>
@@ -96,6 +126,7 @@
           <el-radio-group v-model="form.kind" :disabled="editing">
             <el-radio-button value="material">材料</el-radio-button>
             <el-radio-button value="labor">工序</el-radio-button>
+            <el-radio-button value="budget">材料预算</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="分类">
@@ -109,7 +140,7 @@
             style="width: 100%"
           >
             <el-option
-              v-for="c in (form.kind === 'material' ? materialCategories : laborCategories)"
+              v-for="c in (form.kind === 'material' ? materialCategories : form.kind === 'budget' ? budgetCategories : laborCategories)"
               :key="c.id"
               :label="c.name"
               :value="c.name"
@@ -125,8 +156,8 @@
         <el-form-item label="单位">
           <el-input v-model="form.unit" placeholder="吨 / 方 / ㎡ / 米" style="width: 160px" />
         </el-form-item>
-        <template v-if="form.kind === 'material'">
-          <el-form-item label="单价(元)">
+        <template v-if="form.kind === 'material' || form.kind === 'budget'">
+          <el-form-item :label="form.kind === 'budget' ? '预算单价(元)' : '单价(元)'">
             <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 100%" />
           </el-form-item>
         </template>
@@ -166,6 +197,7 @@
           <el-radio-group v-model="catKind" @change="onCatKindChange">
             <el-radio-button value="material">材料</el-radio-button>
             <el-radio-button value="labor">工序</el-radio-button>
+            <el-radio-button value="budget">材料预算</el-radio-button>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="分类">
@@ -202,6 +234,7 @@ const opened = ref<string[]>([]) // 默认全部折叠
 
 const materialCategories = ref<PriceCategory[]>([])
 const laborCategories = ref<PriceCategory[]>([])
+const budgetCategories = ref<PriceCategory[]>([])
 
 const form = reactive<Partial<PriceItem>>({
   kind: 'material',
@@ -225,11 +258,24 @@ const filtered = computed(() => {
 })
 
 const materialItems = computed(() => filtered.value.filter((x) => x.kind === 'material'))
+const budgetItems = computed(() => filtered.value.filter((x) => x.kind === 'budget'))
 
 // 材料组内再按原分类分组（没填分类的排在最后）
 const materialGroups = computed(() => {
   const map = new Map<string, PriceItem[]>()
   for (const it of materialItems.value) {
+    const cat = it.category || ''
+    if (!map.has(cat)) map.set(cat, [])
+    map.get(cat)!.push(it)
+  }
+  return [...map.entries()]
+    .sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])))
+    .map(([category, items]) => ({ category, items }))
+})
+
+const budgetGroups = computed(() => {
+  const map = new Map<string, PriceItem[]>()
+  for (const it of budgetItems.value) {
     const cat = it.category || ''
     if (!map.has(cat)) map.set(cat, [])
     map.get(cat)!.push(it)
@@ -261,9 +307,10 @@ async function load() {
 
 async function loadCategories() {
   try {
-    ;[materialCategories.value, laborCategories.value] = await Promise.all([
+    ;[materialCategories.value, laborCategories.value, budgetCategories.value] = await Promise.all([
       api.priceCategories('material'),
       api.priceCategories('labor'),
+      api.priceCategories('budget'),
     ])
   } catch {
     materialCategories.value = []
@@ -271,7 +318,7 @@ async function loadCategories() {
   }
 }
 
-function openCreate(kind: 'material' | 'labor') {
+function openCreate(kind: 'material' | 'labor' | 'budget') {
   editing.value = false
   Object.assign(form, {
     id: undefined,
@@ -347,7 +394,7 @@ async function remove(row: PriceItem) {
 }
 
 const catEditDialog = ref(false)
-const catKind = ref<'material' | 'labor'>('labor')
+const catKind = ref<'material' | 'labor' | 'budget'>('labor')
 const catList = ref<PriceCategory[]>([])
 const catName = ref('')
 const catEditingId = ref<number>(0)

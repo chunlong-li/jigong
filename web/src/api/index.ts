@@ -74,7 +74,7 @@ export interface PriceCategory {
 
 export interface PriceItem {
   id: number
-  kind: 'material' | 'labor'
+  kind: 'material' | 'labor' | 'budget'
   category: string
   name: string
   spec: string
