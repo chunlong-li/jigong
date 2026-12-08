@@ -150,6 +150,24 @@ CREATE TABLE IF NOT EXISTS price_items (
 );
 CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 
+CREATE TABLE IF NOT EXISTS calc_rules (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	name       TEXT NOT NULL,
+	note       TEXT NOT NULL DEFAULT '',
+	builtin    INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS calc_rule_items (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	rule_id       INTEGER NOT NULL REFERENCES calc_rules(id) ON DELETE CASCADE,
+	material_name TEXT NOT NULL,
+	unit          TEXT NOT NULL DEFAULT '',
+	factor        REAL NOT NULL DEFAULT 1,
+	loss_rate     REAL NOT NULL DEFAULT 0,
+	sort_order    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_calc_rule_items ON calc_rule_items(rule_id, sort_order);
+
 CREATE TABLE IF NOT EXISTS material_rules (
 	id             INTEGER PRIMARY KEY AUTOINCREMENT,
 	labor_category TEXT NOT NULL DEFAULT '',
@@ -323,6 +341,11 @@ func Migrate(d *sql.DB) error {
 	qiCols, err := tableColumns(d, "quotation_items")
 	if err != nil {
 		return err
+	}
+	if !qiCols["calc_rule_id"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN calc_rule_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
 	}
 	if !qiCols["price_mode"] {
 		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN price_mode TEXT NOT NULL DEFAULT ''`); err != nil {
@@ -656,6 +679,14 @@ func migrateWorkers(d *sql.DB) error {
 			return err
 		}
 	}
+	// 删除误加的「材料预算」价目数据（该分类已废弃）
+	if _, err := d.Exec(`DELETE FROM price_items WHERE kind = 'budget'`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`DELETE FROM price_categories WHERE kind = 'budget'`); err != nil {
+		return err
+	}
+
 	// 历史脏数据自愈：有已收记录的结算单，单头已收按记录合计重算（防两者漂移导致负数）
 	if _, err := d.Exec(`UPDATE settlements SET received = (
 			SELECT COALESCE(SUM(sp.amount), 0) FROM settlement_payments sp WHERE sp.settlement_id = settlements.id

@@ -44,6 +44,9 @@ func main() {
 	defer database.Close()
 
 	api.Version = Version
+	if err := api.SeedCalcRules(database); err != nil {
+		log.Printf("[init] 算料规则种子失败: %v", err)
+	}
 	srv := api.NewServer(database, *webDir, *dataDir)
 	if err := srv.EnsureAdmin(adminUser, adminPass); err != nil {
 		log.Fatalf("初始化管理员失败: %v", err)

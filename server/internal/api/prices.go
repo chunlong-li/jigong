@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-var priceKinds = map[string]bool{"material": true, "labor": true, "budget": true}
+var priceKinds = map[string]bool{"material": true, "labor": true}
 
 func (s *Server) listPriceItems(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()

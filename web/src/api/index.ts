@@ -88,7 +88,7 @@ export interface MaterialRule {
 
 export interface PriceItem {
   id: number
-  kind: 'material' | 'labor' | 'budget'
+  kind: 'material' | 'labor'
   category: string
   name: string
   spec: string
