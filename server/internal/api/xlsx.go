@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -432,4 +433,79 @@ func dashIfEmpty(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// buildMaterialListXLSX 生成材料清单。
+func buildMaterialListXLSX(l MaterialList) ([]byte, error) {
+	f := excelize.NewFile()
+	sheet := safeSheetName(l.Title)
+	f.SetSheetName("Sheet1", sheet)
+
+	title := "材料清单"
+	if l.Title != "" {
+		title = "材料清单 · " + l.Title
+	}
+	_ = f.MergeCell(sheet, "A1", "F1")
+	_ = f.SetCellValue(sheet, "A1", strings.Join(strings.Split(title, ""), " "))
+	_ = f.SetRowHeight(sheet, 1, 34)
+	applyStyle(f, sheet, "A1", "F1", styleTitle)
+
+	meta := "项目：" + dashIfEmpty(l.ProjectName) + "　客户：" + dashIfEmpty(l.Client) + "　日期：" + l.CreatedAt
+	_ = f.MergeCell(sheet, "A2", "F2")
+	_ = f.SetCellValue(sheet, "A2", meta)
+	_ = f.SetRowHeight(sheet, 2, 22)
+	applyStyle(f, sheet, "A2", "F2", styleMeta)
+
+	headers := []string{"序号", "材料", "单位", "数量", "单价(元)", "金额(元)"}
+	for i, h := range headers {
+		cell := cellName(i+1, 3)
+		_ = f.SetCellValue(sheet, cell, h)
+	}
+	applyStyle(f, sheet, "A3", "F3", styleHead)
+
+	row := 4
+	for i, it := range l.Items {
+		_ = f.SetCellValue(sheet, cellName(1, row), i+1)
+		_ = f.SetCellValue(sheet, cellName(2, row), it.Name)
+		_ = f.SetCellValue(sheet, cellName(3, row), it.Unit)
+		_ = f.SetCellValue(sheet, cellName(4, row), it.Qty)
+		moneyCell(f, sheet, cellName(5, row), it.Price)
+		moneyCell(f, sheet, cellName(6, row), it.Amount)
+		applyStyle(f, sheet, cellName(1, row), cellName(6, row), styleText)
+		row++
+	}
+
+	_ = f.MergeCell(sheet, cellName(1, row), cellName(5, row))
+	_ = f.SetCellValue(sheet, cellName(1, row), "合计")
+	applyStyle(f, sheet, cellName(1, row), cellName(5, row), styleTotalLabel)
+	moneyCell(f, sheet, cellName(6, row), l.Total)
+	applyStyle(f, sheet, cellName(6, row), cellName(6, row), styleTotalMoney)
+	_ = f.SetRowHeight(sheet, row, 26)
+
+	autoFitCols(f, sheet, []string{"A", "B", "C", "D", "E", "F"}, 6, 60)
+	return xlsxBytes(f)
+}
+
+// exportMaterialList 材料清单 Excel
+func (s *Server) exportMaterialList(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	l, err := s.findMaterialList(id)
+	if err != nil {
+		fail(w, 404, "材料清单不存在")
+		return
+	}
+	buf, err := buildMaterialListXLSX(l)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	name := l.Title
+	if name == "" {
+		name = "材料清单"
+	}
+	writeXLSX(w, name, buf)
 }

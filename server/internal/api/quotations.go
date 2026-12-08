@@ -433,11 +433,13 @@ func (s *Server) acceptQuotation(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	mats := s.computeQuotationMaterials(q)
+	_ = s.saveMaterialList(q, pid, name, mats)
 	writeJSON(w, 200, map[string]any{
 		"status":       "ok",
 		"project_id":   pid,
 		"project_name": name,
 		"client":       client,
-		"materials":    s.computeQuotationMaterials(q),
+		"materials":    mats,
 	})
 }

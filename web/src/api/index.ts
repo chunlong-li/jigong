@@ -72,6 +72,26 @@ export interface PriceCategory {
   created_at: string
 }
 
+export interface MaterialListItem {
+  name: string
+  unit: string
+  qty: number
+  price: number
+  amount: number
+}
+
+export interface MaterialList {
+  id: number
+  quotation_id: number
+  project_id: number
+  title: string
+  project_name: string
+  client: string
+  total: number
+  created_at: string
+  items: MaterialListItem[]
+}
+
 export interface CalcRoom {
   id: number
   kind: string
@@ -389,6 +409,10 @@ export const api = {
     post<{ id: number; kind: string; name: string }>('/api/price-categories', { kind, name }),
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
+
+  materialLists: () => get<MaterialList[]>('/api/material-lists'),
+  materialList: (id: number) => get<MaterialList>(`/api/material-lists/${id}`),
+  deleteMaterialList: (id: number) => del<{ status: string }>(`/api/material-lists/${id}`),
 
   calcRooms: () => get<CalcRoom[]>('/api/calc-rooms'),
   createCalcRoom: (r: Partial<CalcRoom>) => post<CalcRoom>('/api/calc-rooms', r),

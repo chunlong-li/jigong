@@ -150,6 +150,28 @@ CREATE TABLE IF NOT EXISTS price_items (
 );
 CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 
+CREATE TABLE IF NOT EXISTS material_lists (
+	id           INTEGER PRIMARY KEY AUTOINCREMENT,
+	quotation_id INTEGER NOT NULL DEFAULT 0,
+	project_id   INTEGER NOT NULL DEFAULT 0,
+	title        TEXT NOT NULL DEFAULT '',
+	project_name TEXT NOT NULL DEFAULT '',
+	client       TEXT NOT NULL DEFAULT '',
+	total        REAL NOT NULL DEFAULT 0,
+	created_at   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS material_list_items (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	list_id  INTEGER NOT NULL REFERENCES material_lists(id) ON DELETE CASCADE,
+	name     TEXT NOT NULL,
+	unit     TEXT NOT NULL DEFAULT '',
+	qty      REAL NOT NULL DEFAULT 0,
+	price    REAL NOT NULL DEFAULT 0,
+	amount   REAL NOT NULL DEFAULT 0,
+	sort_order INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_material_list_items ON material_list_items(list_id, sort_order);
+
 CREATE TABLE IF NOT EXISTS calc_rooms (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	kind       TEXT NOT NULL,
