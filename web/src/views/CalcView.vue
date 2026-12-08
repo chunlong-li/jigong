@@ -64,6 +64,7 @@
                 <el-tag size="small" :type="r.builtin ? 'info' : 'success'" effect="plain">
                   {{ r.builtin ? '内置' : '自定义' }}
                 </el-tag>
+                <el-button link type="primary" size="small" @click.stop="openEditRule(r)">编辑</el-button>
                 <el-button v-if="!r.builtin" link type="danger" size="small" @click.stop="removeRule(r)">删除</el-button>
               </div>
             </template>
@@ -82,7 +83,7 @@
         </el-collapse>
       </div>
 
-      <el-divider content-position="left">新增自定义规则</el-divider>
+      <el-divider content-position="left">{{ form.id ? '编辑规则' : '新增自定义规则' }}</el-divider>
       <div style="display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap">
         <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="分类（如：吊顶）" style="width: 180px">
           <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
@@ -103,7 +104,8 @@
 
       <template #footer>
         <el-button @click="rulesDialog = false">关闭</el-button>
-        <el-button type="primary" :loading="saving" @click="saveRule">保存自定义规则</el-button>
+        <el-button v-if="form.id" @click="resetForm">取消编辑</el-button>
+        <el-button type="primary" :loading="saving" @click="saveRule">{{ form.id ? '保存修改' : '保存自定义规则' }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -125,10 +127,12 @@ const rulesDialog = ref(false)
 const rules = ref<CalcRule[]>([])
 const saving = ref(false)
 const form = reactive<{
+  id: number
   category: string
   name: string
+  note: string
   items: { material_name: string; unit: string; factor: number; loss_rate: number }[]
-}>({ category: '', name: '', items: [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }] })
+}>({ id: 0, category: '', name: '', note: '', items: [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }] })
 
 const totalAmount = computed(() => Number(materials.value.reduce((s, r) => s + r.amount, 0).toFixed(2)))
 const categories = computed(() => [...new Set(rules.value.map((r) => r.category).filter(Boolean))])
@@ -182,6 +186,28 @@ async function loadRules() {
   }
 }
 
+function resetForm() {
+  form.id = 0
+  form.category = ''
+  form.name = ''
+  form.note = ''
+  form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+}
+
+function openEditRule(r: CalcRule) {
+  form.id = r.id
+  form.category = r.category || ''
+  form.name = r.name
+  form.note = r.note || ''
+  form.items = r.items.map((i) => ({
+    material_name: i.material_name,
+    unit: i.unit,
+    factor: i.factor,
+    loss_rate: i.loss_rate,
+  }))
+  if (!form.items.length) form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+}
+
 async function saveRule() {
   if (!form.name.trim()) {
     ElMessage.warning('请填写规则名')
@@ -194,11 +220,19 @@ async function saveRule() {
   }
   saving.value = true
   try {
-    await api.createCalcRule({ name: form.name.trim(), category: form.category.trim(), items })
-    ElMessage.success('规则已保存')
-    form.category = ''
-    form.name = ''
-    form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+    if (form.id) {
+      await api.updateCalcRule(form.id, {
+        name: form.name.trim(),
+        category: form.category.trim(),
+        note: form.note,
+        items,
+      })
+      ElMessage.success('规则已修改')
+    } else {
+      await api.createCalcRule({ name: form.name.trim(), category: form.category.trim(), note: form.note, items })
+      ElMessage.success('规则已保存')
+    }
+    resetForm()
     await loadRules()
   } catch (e: any) {
     ElMessage.error(e.message)

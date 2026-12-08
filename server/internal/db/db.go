@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS calc_rules (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	name       TEXT NOT NULL,
 	category   TEXT NOT NULL DEFAULT '',
+	edited     INTEGER NOT NULL DEFAULT 0,
 	note       TEXT NOT NULL DEFAULT '',
 	builtin    INTEGER NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL
@@ -677,6 +678,11 @@ func migrateWorkers(d *sql.DB) error {
 	}
 	if !pcols["contract_type"] {
 		if _, err := d.Exec(`ALTER TABLE projects ADD COLUMN contract_type TEXT NOT NULL DEFAULT '包工包料'`); err != nil {
+			return err
+		}
+	}
+	if cols, err := tableColumns(d, "calc_rules"); err == nil && !cols["edited"] {
+		if _, err := d.Exec(`ALTER TABLE calc_rules ADD COLUMN edited INTEGER NOT NULL DEFAULT 0`); err != nil {
 			return err
 		}
 	}

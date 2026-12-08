@@ -111,6 +111,7 @@ func (s *Server) Routes() http.Handler {
 
 	mux.HandleFunc("GET /api/calc-rules", s.listCalcRules)
 	mux.HandleFunc("POST /api/calc-rules", s.createCalcRule)
+	mux.HandleFunc("PUT /api/calc-rules/{id}", s.updateCalcRule)
 	mux.HandleFunc("DELETE /api/calc-rules/{id}", s.deleteCalcRule)
 
 	mux.HandleFunc("GET /api/material-rules", s.listMaterialRules)

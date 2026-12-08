@@ -156,7 +156,8 @@ func seedCalcRules(db *sql.DB) error {
 
 	for _, sd := range seeds {
 		var id int64
-		err := db.QueryRow(`SELECT id FROM calc_rules WHERE name = ?`, sd.name).Scan(&id)
+		var edited bool
+		err := db.QueryRow(`SELECT id, COALESCE(edited,0) FROM calc_rules WHERE name = ?`, sd.name).Scan(&id, &edited)
 		if err == sql.ErrNoRows {
 			if err := db.QueryRow(`INSERT INTO calc_rules (name, category, note, builtin, created_at)
 				VALUES (?,?,?,1,?) RETURNING id`, sd.name, sd.category, sd.note, now()).Scan(&id); err != nil {
@@ -164,6 +165,10 @@ func seedCalcRules(db *sql.DB) error {
 			}
 		} else if err != nil {
 			return err
+		}
+		if edited {
+			// 用户改过的规则保持原样，不补默认条目
+			continue
 		}
 		if sd.category != "" {
 			_, _ = db.Exec(`UPDATE calc_rules SET category = ? WHERE id = ? AND COALESCE(category,'') = ''`, sd.category, id)
@@ -367,4 +372,59 @@ func (s *Server) quotationMaterials(w http.ResponseWriter, r *http.Request) {
 		"calc_rule_note": "",
 		"items":          s.computeQuotationMaterials(q),
 	})
+}
+
+// updateCalcRule 编辑规则（内置也可以改），整组替换用料。
+func (s *Server) updateCalcRule(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	var in CalcRule
+	if err := decode(r, &in); err != nil {
+		fail(w, 400, "请求格式错误")
+		return
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Name == "" {
+		fail(w, 400, "请填写规则名称")
+		return
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE calc_rules SET name = ?, category = ?, note = ?, edited = 1 WHERE id = ?`,
+		in.Name, in.Category, in.Note, id)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, 404, "规则不存在")
+		return
+	}
+	if _, err := tx.Exec(`DELETE FROM calc_rule_items WHERE rule_id = ?`, id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	for i, it := range in.Items {
+		name := strings.TrimSpace(it.MaterialName)
+		if name == "" {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, factor, loss_rate, sort_order)
+			VALUES (?,?,?,?,?,?)`, id, name, it.Unit, round2(it.Factor), round2(it.LossRate), i); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"status": "ok"})
 }

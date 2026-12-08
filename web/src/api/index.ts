@@ -382,6 +382,7 @@ export const api = {
 
   calcRules: () => get<CalcRule[]>('/api/calc-rules'),
   createCalcRule: (r: Partial<CalcRule>) => post<{ status: string; id: number }>('/api/calc-rules', r),
+  updateCalcRule: (id: number, r: Partial<CalcRule>) => put<{ status: string }>(`/api/calc-rules/${id}`, r),
   deleteCalcRule: (id: number) => del<{ status: string }>(`/api/calc-rules/${id}`),
 
   materialRules: (laborCategory = '', laborName = '') => {
