@@ -109,6 +109,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/price-categories", s.createPriceCategory)
 	mux.HandleFunc("PUT /api/price-categories/{id}", s.renamePriceCategory)
 
+	mux.HandleFunc("GET /api/calc-rooms", s.listCalcRooms)
+	mux.HandleFunc("POST /api/calc-rooms", s.createCalcRoom)
+	mux.HandleFunc("DELETE /api/calc-rooms/{id}", s.deleteCalcRoom)
+
 	mux.HandleFunc("GET /api/calc-rules", s.listCalcRules)
 	mux.HandleFunc("POST /api/calc-rules", s.createCalcRule)
 	mux.HandleFunc("PUT /api/calc-rules/{id}", s.updateCalcRule)

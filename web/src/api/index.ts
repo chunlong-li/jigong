@@ -72,6 +72,16 @@ export interface PriceCategory {
   created_at: string
 }
 
+export interface CalcRoom {
+  id: number
+  kind: string
+  room: string
+  params: string
+  qty: number
+  unit: string
+  created_at: string
+}
+
 export interface CalcRuleItem {
   id?: number
   material_name: string
@@ -379,6 +389,10 @@ export const api = {
     post<{ id: number; kind: string; name: string }>('/api/price-categories', { kind, name }),
   renamePriceCategory: (id: number, name: string) =>
     put<{ status: string; kind: string; name: string }>(`/api/price-categories/${id}`, { name }),
+
+  calcRooms: () => get<CalcRoom[]>('/api/calc-rooms'),
+  createCalcRoom: (r: Partial<CalcRoom>) => post<CalcRoom>('/api/calc-rooms', r),
+  deleteCalcRoom: (id: number) => del<{ status: string }>(`/api/calc-rooms/${id}`),
 
   calcRules: () => get<CalcRule[]>('/api/calc-rules'),
   createCalcRule: (r: Partial<CalcRule>) => post<{ status: string; id: number }>('/api/calc-rules', r),

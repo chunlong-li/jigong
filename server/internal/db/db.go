@@ -150,6 +150,17 @@ CREATE TABLE IF NOT EXISTS price_items (
 );
 CREATE INDEX IF NOT EXISTS idx_price_items_kind ON price_items(kind);
 
+CREATE TABLE IF NOT EXISTS calc_rooms (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind       TEXT NOT NULL,
+	room       TEXT NOT NULL DEFAULT '',
+	params     TEXT NOT NULL DEFAULT '',
+	qty        REAL NOT NULL DEFAULT 0,
+	unit       TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calc_rooms ON calc_rooms(id);
+
 CREATE TABLE IF NOT EXISTS calc_rules (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	name       TEXT NOT NULL,

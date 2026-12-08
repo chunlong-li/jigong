@@ -1,0 +1,293 @@
+<template>
+  <div>
+    <div class="toolbar" style="padding: 0 0 12px; flex-wrap: wrap; gap: 8px">
+      <button
+        v-for="k in KINDS"
+        :key="k.key"
+        type="button"
+        class="sz-chip"
+        :class="{ active: kind === k.key }"
+        @click="switchKind(k.key)"
+      >
+        {{ k.name }}
+      </button>
+    </div>
+
+    <div class="card">
+      <el-form label-width="110px" style="max-width: 720px">
+        <template v-if="kind === 'wall'">
+          <el-form-item label="长度 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="高度 H(m)"><el-input-number v-model="p.H" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="竖骨间距(m)"><el-input-number v-model="p.js" :min="0.2" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="开洞面积(㎡)"><el-input-number v-model="p.open" :min="0" :precision="2" /></el-form-item>
+          <el-form-item label="封板面数">
+            <el-radio-group v-model="p.faces">
+              <el-radio-button :value="1">单面</el-radio-button>
+              <el-radio-button :value="2">双面</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="封板材质">
+            <el-radio-group v-model="p.cover">
+              <el-radio-button value="gypsum">石膏板</el-radio-button>
+              <el-radio-button value="ply">9厘板</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="石膏层数" v-if="p.cover === 'gypsum'">
+            <el-radio-group v-model="p.layers">
+              <el-radio-button :value="1">单层</el-radio-button>
+              <el-radio-button :value="2">双层</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </template>
+
+        <template v-else-if="kind === 'ceil' || kind === 'mu'">
+          <el-form-item label="长 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="主骨间距(m)"><el-input-number v-model="p.ms" :min="0.2" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="副骨间距(m)"><el-input-number v-model="p.cs" :min="0.15" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="吊杆间距(m)" v-if="kind === 'ceil'">
+            <el-input-number v-model="p.ds" :min="0.3" :precision="2" :step="0.1" />
+          </el-form-item>
+          <el-form-item label="板层">
+            <el-radio-group v-model="p.layers">
+              <el-radio-button :value="1">单层石膏板</el-radio-button>
+              <el-radio-button :value="2">9厘板+石膏板</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </template>
+
+        <template v-else-if="kind === 'edge' || kind === 'eyelid'">
+          <el-form-item label="长度 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="下垂高(cm)"><el-input-number v-model="p.H" :min="0" :precision="0" :step="5" /></el-form-item>
+          <el-form-item label="平面宽(cm)"><el-input-number v-model="p.W" :min="0" :precision="0" :step="5" /></el-form-item>
+          <el-form-item label="龙骨间距(m)"><el-input-number v-model="p.js" :min="0.2" :precision="2" :step="0.05" /></el-form-item>
+          <template v-if="kind === 'edge'">
+            <el-form-item label="立面石膏层"><el-input-number v-model="p.gsH" :min="1" :max="3" /></el-form-item>
+            <el-form-item label="底面石膏层"><el-input-number v-model="p.gsW" :min="1" :max="3" /></el-form-item>
+          </template>
+          <template v-else>
+            <el-form-item label="9厘板层数"><el-input-number v-model="p.plyL" :min="1" :max="2" /></el-form-item>
+            <el-form-item label="垂面石膏层"><el-input-number v-model="p.gsH" :min="1" :max="3" /></el-form-item>
+            <el-form-item label="平面石膏层"><el-input-number v-model="p.gsW" :min="1" :max="3" /></el-form-item>
+          </template>
+        </template>
+
+        <template v-else-if="kind === 'alu'">
+          <el-form-item label="长 L(m)"><el-input-number v-model="p.L" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="板规格">
+            <el-select v-model="p.spec" style="width: 200px">
+              <el-option label="300×600" value="300x600" />
+              <el-option label="600×600" value="600x600" />
+              <el-option label="600×1200" value="600x1200" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="铺贴方向">
+            <el-radio-group v-model="p.dir">
+              <el-radio-button value="long">顺长边</el-radio-button>
+              <el-radio-button value="cross">顺短边</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </template>
+
+        <template v-else>
+          <el-form-item label="宽 W(m)"><el-input-number v-model="p.W" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="高 H(m)"><el-input-number v-model="p.H" :min="0" :precision="2" :step="0.1" /></el-form-item>
+          <el-form-item label="深 D(m)"><el-input-number v-model="p.D" :min="0" :precision="2" :step="0.05" /></el-form-item>
+          <el-form-item label="中间立板"><el-input-number v-model="p.mid" :min="0" :max="6" /></el-form-item>
+          <el-form-item label="每格层板"><el-input-number v-model="p.shelf" :min="0" :max="10" /></el-form-item>
+          <el-form-item label="门扇数"><el-input-number v-model="p.door" :min="0" :max="8" /></el-form-item>
+          <el-form-item label="抽屉数"><el-input-number v-model="p.drawer" :min="0" :max="10" /></el-form-item>
+          <el-form-item label="要背板">
+            <el-switch v-model="p.back" :active-value="1" :inactive-value="0" />
+          </el-form-item>
+        </template>
+
+        <el-form-item label="损耗%"><el-input-number v-model="p.waste" :min="0" :max="30" /></el-form-item>
+        <el-form-item label="位置">
+          <el-input v-model="roomName" placeholder="如：客厅 / 主卧" style="width: 220px" />
+        </el-form-item>
+      </el-form>
+
+      <el-divider content-position="left">计算结果</el-divider>
+      <div class="res-line">
+        <b class="money pos">{{ result.qty }} {{ result.unit }}</b>
+        <span class="form-tip">{{ result.note }}</span>
+      </div>
+      <el-table :data="result.mats" size="small" border style="margin-top: 10px">
+        <el-table-column prop="name" label="材料" min-width="220" />
+        <el-table-column label="数量" width="110" align="right">
+          <template #default="{ row }">{{ row.qty }}</template>
+        </el-table-column>
+        <el-table-column prop="unit" label="单位" width="80" align="center" />
+      </el-table>
+      <div style="margin-top: 12px">
+        <el-button type="primary" :disabled="!(result.qty > 0)" @click="saveEntry">录入保存</el-button>
+        <span class="form-tip" style="margin-left: 10px">录入后可累加，最后一次性算总材料</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 14px">
+      <div class="list-head">
+        <b>待算料清单（{{ rooms.length }} 条）</b>
+        <div>
+          <el-button size="small" type="success" plain :disabled="!rooms.length" @click="sumAll">一键算料</el-button>
+          <el-button size="small" :disabled="!rooms.length" @click="clearRooms">清空</el-button>
+        </div>
+      </div>
+      <el-table :data="rooms" size="small" border empty-text="还没有录入，先填参数点「录入保存」">
+        <el-table-column label="类型" width="160">
+          <template #default="{ row }">{{ kindName(row.kind) }}</template>
+        </el-table-column>
+        <el-table-column prop="room" label="位置" width="120" />
+        <el-table-column label="数量" width="120" align="right">
+          <template #default="{ row }">{{ row.qty }} {{ row.unit }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="80" align="right">
+          <template #default="{ row }">
+            <el-button link type="danger" @click="removeRoom(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <template v-if="totalMats.length">
+        <el-divider content-position="left">材料合计</el-divider>
+        <el-table :data="totalMats" size="small" border>
+          <el-table-column prop="name" label="材料" min-width="220" />
+          <el-table-column label="合计" width="130" align="right">
+            <template #default="{ row }">{{ row.qty }}</template>
+          </el-table-column>
+          <el-table-column prop="unit" label="单位" width="80" align="center" />
+        </el-table>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { api, type CalcRoom } from '../api'
+import { DEFAULT_PARAMS, KINDS, computeCalc, type CalcKind, type CalcParams } from '../utils/calcSize'
+
+const kind = ref<CalcKind>('ceil')
+const p = reactive<CalcParams>({ ...DEFAULT_PARAMS })
+const roomName = ref('')
+const rooms = ref<CalcRoom[]>([])
+const totalMats = ref<{ name: string; qty: number; unit: string }[]>([])
+
+const result = computed(() => computeCalc(kind.value, p))
+
+function kindName(k: string) {
+  return KINDS.find((x) => x.key === k)?.name || k
+}
+
+function switchKind(k: CalcKind) {
+  kind.value = k
+  Object.assign(p, { ...DEFAULT_PARAMS })
+  if (k === 'ceil') Object.assign(p, { ms: 1, cs: 0.4, ds: 1, layers: 2 })
+  if (k === 'mu') Object.assign(p, { ms: 0.8, cs: 0.3, layers: 2 })
+  if (k === 'edge') Object.assign(p, { js: 0.4, gsH: 3, gsW: 1 })
+  if (k === 'eyelid') Object.assign(p, { js: 0.4, plyL: 1, gsH: 1, gsW: 1 })
+  if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
+}
+
+async function loadRooms() {
+  try {
+    rooms.value = await api.calcRooms()
+  } catch {
+    rooms.value = []
+  }
+}
+
+async function saveEntry() {
+  if (!(result.value.qty > 0)) {
+    ElMessage.warning('先把尺寸填对')
+    return
+  }
+  try {
+    await api.createCalcRoom({
+      kind: kind.value,
+      room: roomName.value.trim(),
+      params: JSON.stringify({ ...p }),
+      qty: result.value.qty,
+      unit: result.value.unit,
+    })
+    ElMessage.success('已录入')
+    await loadRooms()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function removeRoom(row: CalcRoom) {
+  try {
+    await api.deleteCalcRoom(row.id)
+    await loadRooms()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function clearRooms() {
+  try {
+    await ElMessageBox.confirm('清空整份待算料清单？', '清空', { type: 'warning' })
+  } catch {
+    return
+  }
+  for (const r of rooms.value) await api.deleteCalcRoom(r.id)
+  totalMats.value = []
+  await loadRooms()
+}
+
+function sumAll() {
+  const map = new Map<string, { name: string; qty: number; unit: string }>()
+  for (const r of rooms.value) {
+    let params: CalcParams
+    try {
+      params = JSON.parse(r.params) as CalcParams
+    } catch {
+      continue
+    }
+    const res = computeCalc(r.kind as CalcKind, params)
+    for (const m of res.mats) {
+      const key = m.name + '|' + m.unit
+      const cur = map.get(key) || { name: m.name, qty: 0, unit: m.unit }
+      cur.qty = Number((cur.qty + m.qty).toFixed(2))
+      map.set(key, cur)
+    }
+  }
+  totalMats.value = [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+  ElMessage.success(`已汇总 ${rooms.value.length} 条`)
+}
+
+onMounted(loadRooms)
+</script>
+
+<style scoped>
+.sz-chip {
+  border: 1px solid #e4e7ed;
+  background: #fff;
+  border-radius: 16px;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+}
+.sz-chip.active {
+  background: #1f5c4d;
+  border-color: #1f5c4d;
+  color: #fff;
+}
+.res-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+</style>

@@ -10,6 +10,11 @@
       </el-button>
     </div>
 
+    <el-tabs v-model="tab">
+      <el-tab-pane label="按尺寸算料" name="size">
+        <CalcSizePanel />
+      </el-tab-pane>
+      <el-tab-pane label="按报价单" name="quote">
     <div class="toolbar">
       <el-select
         v-model="quotationId"
@@ -47,6 +52,9 @@
         材料合计：<span class="money pos">¥ {{ money(totalAmount) }}</span>
       </div>
     </div>
+
+      </el-tab-pane>
+    </el-tabs>
 
     <!-- 算料规则弹窗 -->
     <el-dialog v-model="rulesDialog" title="算料规则" width="760px" top="5vh">
@@ -113,10 +121,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import CalcSizePanel from './CalcSizePanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRule, type Quotation } from '../api'
 import { money } from '../utils/format'
 
+const tab = ref<'size' | 'quote'>('size')
 const quotations = ref<Quotation[]>([])
 const quotationId = ref<number | undefined>(undefined)
 const current = ref<{ project_name: string; client: string } | null>(null)
