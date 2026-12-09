@@ -102,7 +102,23 @@
         <el-input v-model="form.name" placeholder="规则名，如：木饰面墙面" style="width: 220px" />
       </div>
       <div v-for="(it, i) in form.items" :key="i" class="rule-row">
-        <el-input v-model="it.material_name" placeholder="材料名" style="width: 200px" />
+        <el-select
+          v-model="it.material_name"
+          filterable
+          allow-create
+          clearable
+          default-first-option
+          placeholder="选材料 / 输入新名称"
+          style="width: 210px"
+          @change="(v: string) => onMaterialPick(v, it)"
+        >
+          <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
+            <span>{{ m.name }}</span>
+            <span style="float: right; color: #909399; font-size: 12px">
+              {{ m.unit }}{{ m.price ? ' ¥' + m.price : ' 待定价' }}
+            </span>
+          </el-option>
+        </el-select>
         <el-input v-model="it.unit" placeholder="单位" style="width: 80px" />
         <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 120px" />
         <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 100px" />
@@ -138,6 +154,21 @@ const materials = ref<{ name: string; unit: string; qty: number; price: number; 
 const loading = ref(false)
 
 const rulesDialog = ref(false)
+const materialOptions = ref<PriceItem[]>([])
+
+// 选到已有材料时顺手带上单位；新名称则留给后端自动建档
+function onMaterialPick(name: string, it: { material_name: string; unit: string }) {
+  const hit = materialOptions.value.find((m) => m.name === name)
+  if (hit && !it.unit) it.unit = hit.unit
+}
+
+async function loadMaterialOptions() {
+  try {
+    materialOptions.value = await api.priceItems('material')
+  } catch {
+    materialOptions.value = []
+  }
+}
 const rules = ref<CalcRule[]>([])
 const saving = ref(false)
 const form = reactive<{
@@ -189,7 +220,7 @@ async function loadMaterials() {
 
 async function openRules() {
   rulesDialog.value = true
-  await loadRules()
+  await Promise.all([loadRules(), loadMaterialOptions()])
 }
 
 async function loadRules() {
