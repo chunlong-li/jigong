@@ -1,7 +1,7 @@
 // 按房间尺寸算料（参考木工报价 App 的参数化算法）
 // 公式说明：板材 1.22×2.44=2.976㎡/张；龙骨按 4m/根；损耗用倍数 k=1+损耗%
 
-export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter'
+export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter' | 'layout'
 
 export interface CalcResult {
   qty: number
@@ -24,6 +24,19 @@ export const DEFAULT_SPEC: CalcSpec = {
 
 const round = (v: number, p = 2) => Number(v.toFixed(p))
 
+// 按板子大小排满：整片算整片，余量 ≤0.5 片算 0.5，>0.5 片算 1 片
+function pieceCount(len: number, size: number): number {
+  if (!(len > 0) || !(size > 0)) return 0
+  const full = Math.floor(len / size + 1e-9)
+  const rem = len - full * size
+  if (rem <= 1e-9) return full
+  const frac = rem / size
+  return full + (frac <= 0.5 + 1e-9 ? 0.5 : 1)
+}
+
+// 数量按 0.5 进位
+const halfUp = (v: number) => Math.ceil(v * 2 - 1e-9) / 2
+
 export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'wall', name: '轻钢龙骨隔墙', unit: '㎡' },
   { key: 'ceil', name: '轻钢龙骨吊顶', unit: '㎡' },
@@ -33,6 +46,7 @@ export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'alu', name: '铝扣板吊顶', unit: '㎡' },
   { key: 'cab', name: '柜子（投影面积）', unit: '㎡' },
   { key: 'perimeter', name: '按周长（边角/线条）', unit: '米' },
+  { key: 'layout', name: '按排版（扣板/板材）', unit: '㎡' },
 ]
 
 export interface CalcParams {
@@ -55,6 +69,8 @@ export interface CalcParams {
   dir: 'long' | 'cross'
   pieceLen: number
   matName: string
+  panelSpec: string
+  panelDir: 'long' | 'cross'
   D: number
   mid: number
   shelf: number
@@ -83,6 +99,8 @@ export const DEFAULT_PARAMS: CalcParams = {
   dir: 'long',
   pieceLen: 3,
   matName: '阴阳角条',
+  panelSpec: '300*600',
+  panelDir: 'long',
   D: 0.6,
   mid: 0,
   shelf: 2,
@@ -257,6 +275,30 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       { name: '吊杆', qty: rows * Math.max(1, Math.round(cols / 2)), unit: '个' },
     ]
     return { qty: round(area), unit: '㎡', mats, note: `${L}×${W}·${p.spec}·整板${full}+补边${edgeBoards}` }
+  }
+
+  if (kind === 'layout') {
+    const L = +p.L || 0
+    const W = +p.W || 0
+    const sp = (p.panelSpec || '').split(/[*xX×]/).map((v) => Number(v.trim()) || 0)
+    let a = (sp[0] || 300) / 1000
+    let b = (sp[1] || 600) / 1000
+    if (p.panelDir === 'cross') {
+      const t = a
+      a = b
+      b = t
+    }
+    const cols = pieceCount(L, a)
+    const rows = pieceCount(W, b)
+    const base = cols * rows
+    const pieces = halfUp(base * k)
+    const name = p.matName?.trim() || `扣板 ${p.panelSpec || '300*600'}`
+    return {
+      qty: round(L * W),
+      unit: '㎡',
+      mats: [{ name, qty: pieces, unit: '片' }],
+      note: `(L÷${a})×(W÷${b}) = ${cols}×${rows} = ${base} 片，含损耗后 ${pieces} 片`,
+    }
   }
 
   if (kind === 'perimeter') {
