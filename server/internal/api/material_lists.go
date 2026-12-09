@@ -60,7 +60,7 @@ func refreshListPrices(items []MaterialListItem, prices map[string]float64) floa
 func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.Query(`SELECT m.id, m.quotation_id, m.project_id, m.title, m.project_name, m.client, m.total, m.created_at,
 		(SELECT COUNT(*) FROM material_list_items i WHERE i.list_id = m.id)
-		FROM material_lists m ORDER BY m.id DESC LIMIT 500`)
+		FROM material_lists m ORDER BY m.id DESC LIMIT 200`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -76,10 +76,12 @@ func (s *Server) listMaterialLists(w http.ResponseWriter, r *http.Request) {
 		x.Items = []MaterialListItem{}
 		out = append(out, x)
 	}
-	// 金额按当前材料单价重算
-	prices := s.materialPriceMap()
+	// 金额与数量按当前规则/单价重算（与详情保持一致）
 	for idx := range out {
-		out[idx].Total = s.recalcListTotal(out[idx].ID, prices)
+		if full, err := s.findMaterialList(out[idx].ID); err == nil {
+			out[idx].Total = full.Total
+			out[idx].ItemCount = len(full.Items)
+		}
 	}
 	writeJSON(w, 200, out)
 }
@@ -105,6 +107,24 @@ func (s *Server) findMaterialList(id int64) (MaterialList, error) {
 			return x, err
 		}
 		x.Items = append(x.Items, it)
+	}
+	// 数量也按当前规则/材料规格重算（改片面积、改规则后不用重新生成）
+	if x.QuotationID > 0 {
+		if q, err := s.findQuotation(x.QuotationID); err == nil {
+			if mats := s.computeQuotationMaterials(q); len(mats) > 0 {
+				items := make([]MaterialListItem, 0, len(mats))
+				for _, m := range mats {
+					items = append(items, MaterialListItem{
+						Name:   str(m["name"]),
+						Unit:   str(m["unit"]),
+						Qty:    toFloat(m["qty"]),
+						Price:  toFloat(m["price"]),
+						Amount: toFloat(m["amount"]),
+					})
+				}
+				x.Items = items
+			}
+		}
 	}
 	x.Total = refreshListPrices(x.Items, s.materialPriceMap())
 	return x, nil
