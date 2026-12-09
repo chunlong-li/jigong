@@ -143,12 +143,10 @@
             <span class="form-tip" style="margin-left: 8px">㎡/张（可写算式，1.22*2.44=2.976）</span>
           </el-form-item>
           <el-form-item label="单价(元)">
-            <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 140px" />
-            <span class="form-tip" style="margin-left: 8px">按片 / 张 / 根计件时用</span>
+            <el-input-number v-model="form.price" :min="0" :precision="2" :step="10" style="width: 100%" />
           </el-form-item>
           <el-form-item label="每平方单价">
-            <el-input-number v-model="form.price_area" :min="0" :precision="2" :step="1" :controls="false" style="width: 140px" />
-            <span class="form-tip" style="margin-left: 8px">㎡ 计价用（没填就用上面的单价）</span>
+            <el-input-number v-model="form.price_area" :min="0" :precision="2" :step="10" style="width: 100%" />
           </el-form-item>
         </template>
         <template v-else>
