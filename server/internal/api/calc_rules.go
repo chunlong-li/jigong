@@ -440,13 +440,18 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			}
 		}
 
-		// 条材：有单根长度就按根换算（规则里的优先，其次取材料规格）
+		// 条材：有单根长度就按根换算
+		//   按周长（每米用量）或单位本来就是米，才需要把米数除成根数；
+		//   按面积且单位已是根/片的（如主龙骨 0.5 根/㎡）不能除
 		if pieceLen <= 0 {
 			pieceLen = specs[r.Name].PieceLen
 		}
-		if pieceLen > 0 && (unit == "米" || unit == "m" || unit == "") {
+		needPiece := r.Basis == "perimeter" || unit == "米" || unit == "m" || unit == ""
+		if pieceLen > 0 && needPiece {
 			v = math.Ceil(v/pieceLen-1e-9)
-			unit = "根"
+			if unit == "" || unit == "米" || unit == "m" {
+				unit = "根"
+			}
 		}
 
 		// 面积类材料的单位处理：
