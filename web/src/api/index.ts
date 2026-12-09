@@ -107,6 +107,8 @@ export interface CalcRuleItem {
   id?: number
   material_name: string
   unit: string
+  basis?: 'area' | 'perimeter'
+  piece_len?: number
   factor: number
   loss_rate: number
 }

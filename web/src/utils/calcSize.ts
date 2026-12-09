@@ -1,7 +1,7 @@
 // 按房间尺寸算料（参考木工报价 App 的参数化算法）
 // 公式说明：板材 1.22×2.44=2.976㎡/张；龙骨按 4m/根；损耗用倍数 k=1+损耗%
 
-export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab'
+export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter'
 
 export interface CalcResult {
   qty: number
@@ -32,6 +32,7 @@ export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'eyelid', name: '双眼皮吊顶', unit: '米' },
   { key: 'alu', name: '铝扣板吊顶', unit: '㎡' },
   { key: 'cab', name: '柜子（投影面积）', unit: '㎡' },
+  { key: 'perimeter', name: '按周长（边角/线条）', unit: '米' },
 ]
 
 export interface CalcParams {
@@ -52,6 +53,8 @@ export interface CalcParams {
   waste: number
   spec: string
   dir: 'long' | 'cross'
+  pieceLen: number
+  matName: string
   D: number
   mid: number
   shelf: number
@@ -78,6 +81,8 @@ export const DEFAULT_PARAMS: CalcParams = {
   waste: 5,
   spec: '600x600',
   dir: 'long',
+  pieceLen: 3,
+  matName: '阴阳角条',
   D: 0.6,
   mid: 0,
   shelf: 2,
@@ -252,6 +257,24 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       { name: '吊杆', qty: rows * Math.max(1, Math.round(cols / 2)), unit: '个' },
     ]
     return { qty: round(area), unit: '㎡', mats, note: `${L}×${W}·${p.spec}·整板${full}+补边${edgeBoards}` }
+  }
+
+  if (kind === 'perimeter') {
+    const L = +p.L || 0
+    const W = +p.W || 0
+    const per = W > 0 ? 2 * (L + W) : L
+    const perK = per * k
+    const pl = +p.pieceLen || 0
+    const pieces = pl > 0 ? Math.ceil(perK / pl) : 0
+    const mats = pl > 0
+      ? [{ name: p.matName || '阴阳角条', qty: pieces, unit: '根' }]
+      : [{ name: p.matName || '阴阳角条', qty: round(perK), unit: '米' }]
+    return {
+      qty: round(per),
+      unit: '米',
+      mats,
+      note: W > 0 ? `(${L}+${W})×2=周长${round(per)}米` : `周长${round(per)}米`,
+    }
   }
 
   // cab

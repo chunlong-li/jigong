@@ -119,13 +119,20 @@
             </span>
           </el-option>
         </el-select>
-        <el-input v-model="it.unit" placeholder="单位" style="width: 80px" />
-        <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 120px" />
-        <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 100px" />
+        <el-input v-model="it.unit" placeholder="单位" style="width: 70px" />
+        <el-select v-model="it.basis" style="width: 110px">
+          <el-option label="按面积" value="area" />
+          <el-option label="按周长" value="perimeter" />
+        </el-select>
+        <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 110px" />
+        <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 90px" />
         <span class="form-tip">%</span>
+        <span class="form-tip">单根长</span>
+        <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" style="width: 100px" />
+        <span class="form-tip">米</span>
         <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
       </div>
-      <el-button size="small" @click="form.items.push({ material_name: '', unit: '', factor: 1, loss_rate: 5 })">
+      <el-button size="small" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
         + 加一行材料
       </el-button>
 
@@ -157,9 +164,10 @@ const rulesDialog = ref(false)
 const materialOptions = ref<PriceItem[]>([])
 
 // 选到已有材料时顺手带上单位；新名称则留给后端自动建档
-function onMaterialPick(name: string, it: { material_name: string; unit: string }) {
+function onMaterialPick(name: string, it: { material_name: string; unit: string; piece_len: number }) {
   const hit = materialOptions.value.find((m) => m.name === name)
   if (hit && !it.unit) it.unit = hit.unit
+  if (hit && hit.piece_len > 0 && !it.piece_len) it.piece_len = hit.piece_len
 }
 
 async function loadMaterialOptions() {
@@ -176,8 +184,8 @@ const form = reactive<{
   category: string
   name: string
   note: string
-  items: { material_name: string; unit: string; factor: number; loss_rate: number }[]
-}>({ id: 0, category: '', name: '', note: '', items: [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }] })
+  items: { material_name: string; unit: string; basis: 'area' | 'perimeter'; piece_len: number; factor: number; loss_rate: number }[]
+}>({ id: 0, category: '', name: '', note: '', items: [{ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 }] })
 
 const totalAmount = computed(() => Number(materials.value.reduce((s, r) => s + r.amount, 0).toFixed(2)))
 const categories = computed(() => [...new Set(rules.value.map((r) => r.category).filter(Boolean))])
@@ -236,7 +244,7 @@ function resetForm() {
   form.category = ''
   form.name = ''
   form.note = ''
-  form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+  form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 }]
 }
 
 function openEditRule(r: CalcRule) {
@@ -247,10 +255,12 @@ function openEditRule(r: CalcRule) {
   form.items = r.items.map((i) => ({
     material_name: i.material_name,
     unit: i.unit,
+    basis: (i.basis as 'area' | 'perimeter') || 'area',
+    piece_len: i.piece_len || 0,
     factor: i.factor,
     loss_rate: i.loss_rate,
   }))
-  if (!form.items.length) form.items = [{ material_name: '', unit: '', factor: 1, loss_rate: 5 }]
+  if (!form.items.length) form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 }]
 }
 
 async function saveRule() {

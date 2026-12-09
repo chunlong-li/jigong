@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"math"
 	"net/http"
 	"strings"
 )
@@ -10,6 +11,8 @@ type CalcRuleItem struct {
 	ID           int64   `json:"id"`
 	MaterialName string  `json:"material_name"`
 	Unit         string  `json:"unit"`
+	Basis        string  `json:"basis"`     // area=每㎡用量，perimeter=每米用量
+	PieceLen     float64 `json:"piece_len"` // 单根长度（米），>0 时把米换算成根
 	Factor       float64 `json:"factor"`
 	LossRate     float64 `json:"loss_rate"`
 }
@@ -250,7 +253,7 @@ func (s *Server) listCalcRules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) loadCalcRuleItems(ruleID int64) ([]CalcRuleItem, error) {
-	rows, err := s.db.Query(`SELECT id, material_name, unit, factor, loss_rate FROM calc_rule_items
+	rows, err := s.db.Query(`SELECT id, material_name, unit, basis, piece_len, factor, loss_rate FROM calc_rule_items
 		WHERE rule_id = ? ORDER BY sort_order, id`, ruleID)
 	if err != nil {
 		return nil, err
@@ -259,7 +262,7 @@ func (s *Server) loadCalcRuleItems(ruleID int64) ([]CalcRuleItem, error) {
 	out := make([]CalcRuleItem, 0)
 	for rows.Next() {
 		var it CalcRuleItem
-		if err := rows.Scan(&it.ID, &it.MaterialName, &it.Unit, &it.Factor, &it.LossRate); err != nil {
+		if err := rows.Scan(&it.ID, &it.MaterialName, &it.Unit, &it.Basis, &it.PieceLen, &it.Factor, &it.LossRate); err != nil {
 			return nil, err
 		}
 		out = append(out, it)
@@ -294,8 +297,12 @@ func (s *Server) createCalcRule(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(it.MaterialName) == "" {
 			continue
 		}
-		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, factor, loss_rate, sort_order)
-			VALUES (?,?,?,?,?,?)`, id, strings.TrimSpace(it.MaterialName), it.Unit, round2(it.Factor), round2(it.LossRate), i); err != nil {
+		basis := it.Basis
+		if basis != "perimeter" {
+			basis = "area"
+		}
+		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, factor, loss_rate, sort_order)
+			VALUES (?,?,?,?,?,?,?,?)`, id, strings.TrimSpace(it.MaterialName), it.Unit, basis, round2(it.PieceLen), round2(it.Factor), round2(it.LossRate), i); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -339,7 +346,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	}
 	sum := map[string]*acc{}
 	rows, err := s.db.Query(`
-		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate
+		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate, cri.piece_len
 		FROM quotation_items qi
 		JOIN calc_rule_items cri ON cri.rule_id = qi.calc_rule_id
 		WHERE qi.quotation_id = ?`, q.ID)
@@ -348,12 +355,17 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var qty, factor, loss float64
+		var qty, factor, loss, pieceLen float64
 		var name, unit string
-		if err := rows.Scan(&qty, &name, &unit, &factor, &loss); err != nil {
+		if err := rows.Scan(&qty, &name, &unit, &factor, &loss, &pieceLen); err != nil {
 			continue
 		}
 		v := qty * factor * (1 + loss/100)
+		// 条材：按单根长度换算成根
+		if pieceLen > 0 && (unit == "米" || unit == "m") {
+			v = math.Ceil(v / pieceLen)
+			unit = "根"
+		}
 		if a, ok := sum[name]; ok {
 			a.Qty += v
 		} else {
@@ -444,8 +456,12 @@ func (s *Server) updateCalcRule(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			continue
 		}
-		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, factor, loss_rate, sort_order)
-			VALUES (?,?,?,?,?,?)`, id, name, it.Unit, round2(it.Factor), round2(it.LossRate), i); err != nil {
+		basis := it.Basis
+		if basis != "perimeter" {
+			basis = "area"
+		}
+		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, factor, loss_rate, sort_order)
+			VALUES (?,?,?,?,?,?,?,?)`, id, name, it.Unit, basis, round2(it.PieceLen), round2(it.Factor), round2(it.LossRate), i); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}

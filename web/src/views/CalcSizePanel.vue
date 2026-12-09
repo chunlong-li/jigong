@@ -93,6 +93,18 @@
           </el-form-item>
         </template>
 
+        <template v-else-if="kind === 'perimeter'">
+          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /><span class="form-tip" style="margin-left:8px">不填就只按长度算</span></el-form-item>
+          <el-form-item label="材料名称">
+            <el-input v-model="p.matName" placeholder="如：阴阳角条 / 石膏线 / 踢脚线" style="width: 220px" />
+          </el-form-item>
+          <el-form-item label="单根长度(m)">
+            <CalcInput v-model="p.pieceLen" />
+            <span class="form-tip" style="margin-left: 8px">周长 ÷ 单根长度 = 根数</span>
+          </el-form-item>
+        </template>
+
         <template v-else>
           <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
           <el-form-item label="高 H(m)"><CalcInput v-model="p.H" /></el-form-item>
@@ -224,6 +236,7 @@ function switchKind(k: CalcKind) {
   if (k === 'edge') Object.assign(p, { js: 0.4, gsH: 3, gsW: 1 })
   if (k === 'eyelid') Object.assign(p, { js: 0.4, plyL: 1, gsH: 1, gsW: 1 })
   if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
+  if (k === 'perimeter') Object.assign(p, { pieceLen: 3, matName: '阴阳角条' })
 }
 
 async function loadRooms() {
