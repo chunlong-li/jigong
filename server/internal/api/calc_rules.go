@@ -418,6 +418,9 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			if pa := s.materialPieceArea(r.Name); pa > 0 {
 				v = math.Ceil(v/pa-1e-9)
 				unit = "片"
+			} else if r.Factor >= 1 {
+				// 系数 ≥1 时，其实算的是「每㎡几片」，按片计
+				unit = "片"
 			}
 		}
 
