@@ -334,21 +334,36 @@ const pickerOpen = ref(false)
 const materialDialog = ref(false)
 const autoMaterials = ref(false)
 
+const AUTO_KEY = 'jigong.autoMaterials'
+
 async function loadAutoMaterials() {
+  // 先看本地，再和服务端对齐（服务端为准，取不到就沿用本地，避免莫名被关掉）
+  const local = localStorage.getItem(AUTO_KEY) === '1'
+  autoMaterials.value = local
   try {
     const st = await api.settings()
-    autoMaterials.value = st.quotation_auto_materials === '1'
+    const v = st.quotation_auto_materials
+    if (v === '1' || v === '0') {
+      autoMaterials.value = v === '1'
+      localStorage.setItem(AUTO_KEY, autoMaterials.value ? '1' : '0')
+    } else if (local) {
+      // 服务端还没存过，把本地的状态补上去
+      await api.saveSettings({ quotation_auto_materials: '1' })
+    }
   } catch {
-    autoMaterials.value = false
+    /* 服务端不可用时保留本地状态 */
   }
 }
 
 async function onAutoMaterialsChange(v: any) {
+  const on = !!v
+  autoMaterials.value = on
+  localStorage.setItem(AUTO_KEY, on ? '1' : '0')
   try {
-    await api.saveSettings({ quotation_auto_materials: v ? '1' : '0' })
-    ElMessage.success(v ? '已开启：保存报价单自动出材料清单' : '已关闭自动出材料清单')
+    await api.saveSettings({ quotation_auto_materials: on ? '1' : '0' })
+    ElMessage.success(on ? '已开启：保存报价单自动出材料清单（一直有效）' : '已关闭自动出材料清单')
   } catch (e: any) {
-    ElMessage.error(e.message)
+    ElMessage.warning('已在本机记住，但同步到服务端失败：' + e.message)
   }
 }
 const acceptMatDialog = ref(false)
