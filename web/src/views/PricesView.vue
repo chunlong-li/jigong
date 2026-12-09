@@ -39,7 +39,9 @@
               <el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip />
               <el-table-column prop="unit" label="单位" width="80" align="center" />
               <el-table-column label="单价(元)" width="110" align="right">
-                <template #default="{ row }"><span class="money">{{ money(row.price) }}</span></template>
+                <template #default="{ row }">
+                  <span class="money">{{ money(row.price > 0 ? row.price : row.price_area) }}</span>
+                </template>
               </el-table-column>
               <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
               <el-table-column label="操作" width="120" align="right">
