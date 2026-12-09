@@ -110,6 +110,7 @@ export interface CalcRuleItem {
   basis?: 'area' | 'perimeter' | 'layout'
   piece_len?: number
   piece_spec?: string
+  round_mode?: 'whole' | 'half'
   factor: number
   loss_rate: number
 }

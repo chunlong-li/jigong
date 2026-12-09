@@ -105,6 +105,12 @@
               <el-radio-button value="cross">长边顺 W</el-radio-button>
             </el-radio-group>
           </el-form-item>
+          <el-form-item label="进位方式">
+            <el-radio-group v-model="p.panelRound">
+              <el-radio-button value="whole">整片（不可切）</el-radio-button>
+              <el-radio-button value="half">半片（可切）</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
           <el-form-item label="材料名称">
             <el-input v-model="p.matName" placeholder="如：300*600铝扣板" style="width: 220px" />
           </el-form-item>
@@ -254,7 +260,7 @@ function switchKind(k: CalcKind) {
   if (k === 'eyelid') Object.assign(p, { js: 0.4, plyL: 1, gsH: 1, gsW: 1 })
   if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
   if (k === 'perimeter') Object.assign(p, { pieceLen: 3, matName: '阴阳角条' })
-  if (k === 'layout') Object.assign(p, { panelSpec: '300*600', panelDir: 'long', matName: '300*600铝扣板' })
+  if (k === 'layout') Object.assign(p, { panelSpec: '300*600', panelDir: 'long', panelRound: 'whole', matName: '300*600铝扣板' })
 }
 
 async function loadRooms() {

@@ -13,7 +13,8 @@ type CalcRuleItem struct {
 	Unit         string  `json:"unit"`
 	Basis        string  `json:"basis"`     // area=每㎡用量，perimeter=每米用量
 	PieceLen     float64 `json:"piece_len"`  // 单根长度（米），>0 时把米换算成根
-	PieceSpec    string  `json:"piece_spec"` // 按排版时单块规格，如 300*600（毫米）
+	PieceSpec    string  `json:"piece_spec"`  // 按排版时单块规格，如 300*600（毫米）
+	RoundMode    string  `json:"round_mode"`  // whole=整片进位（材料不可切），half=半片进位（片材可切）
 	Factor       float64 `json:"factor"`
 	LossRate     float64 `json:"loss_rate"`
 }
@@ -254,7 +255,7 @@ func (s *Server) listCalcRules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) loadCalcRuleItems(ruleID int64) ([]CalcRuleItem, error) {
-	rows, err := s.db.Query(`SELECT id, material_name, unit, basis, piece_len, piece_spec, factor, loss_rate FROM calc_rule_items
+	rows, err := s.db.Query(`SELECT id, material_name, unit, basis, piece_len, piece_spec, round_mode, factor, loss_rate FROM calc_rule_items
 		WHERE rule_id = ? ORDER BY sort_order, id`, ruleID)
 	if err != nil {
 		return nil, err
@@ -263,7 +264,7 @@ func (s *Server) loadCalcRuleItems(ruleID int64) ([]CalcRuleItem, error) {
 	out := make([]CalcRuleItem, 0)
 	for rows.Next() {
 		var it CalcRuleItem
-		if err := rows.Scan(&it.ID, &it.MaterialName, &it.Unit, &it.Basis, &it.PieceLen, &it.PieceSpec, &it.Factor, &it.LossRate); err != nil {
+		if err := rows.Scan(&it.ID, &it.MaterialName, &it.Unit, &it.Basis, &it.PieceLen, &it.PieceSpec, &it.RoundMode, &it.Factor, &it.LossRate); err != nil {
 			return nil, err
 		}
 		out = append(out, it)
@@ -302,8 +303,12 @@ func (s *Server) createCalcRule(w http.ResponseWriter, r *http.Request) {
 		if basis != "perimeter" && basis != "layout" {
 			basis = "area"
 		}
-		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, piece_spec, factor, loss_rate, sort_order)
-			VALUES (?,?,?,?,?,?,?,?,?)`, id, strings.TrimSpace(it.MaterialName), it.Unit, basis, round2(it.PieceLen), it.PieceSpec, round2(it.Factor), round2(it.LossRate), i); err != nil {
+		roundMode := it.RoundMode
+		if roundMode != "half" {
+			roundMode = "whole"
+		}
+		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, piece_spec, round_mode, factor, loss_rate, sort_order)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`, id, strings.TrimSpace(it.MaterialName), it.Unit, basis, round2(it.PieceLen), it.PieceSpec, roundMode, round2(it.Factor), round2(it.LossRate), i); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -347,7 +352,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	}
 	sum := map[string]*acc{}
 	rows, err := s.db.Query(`
-		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate, cri.piece_len, cri.basis, cri.piece_spec
+		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate, cri.piece_len, cri.basis, cri.piece_spec, cri.round_mode
 		FROM quotation_items qi
 		JOIN calc_rule_items cri ON cri.rule_id = qi.calc_rule_id
 		WHERE qi.quotation_id = ?`, q.ID)
@@ -357,8 +362,8 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	defer rows.Close()
 	for rows.Next() {
 		var qty, factor, loss, pieceLen float64
-		var name, unit, basis, pieceSpec string
-		if err := rows.Scan(&qty, &name, &unit, &factor, &loss, &pieceLen, &basis, &pieceSpec); err != nil {
+		var name, unit, basis, pieceSpec, roundMode string
+		if err := rows.Scan(&qty, &name, &unit, &factor, &loss, &pieceLen, &basis, &pieceSpec, &roundMode); err != nil {
 			continue
 		}
 		v := qty * factor * (1 + loss/100)
@@ -367,8 +372,15 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			if w, h, ok := parsePieceSpec(pieceSpec); ok && w > 0 && h > 0 {
 				pieceArea := (w / 1000) * (h / 1000)
 				if pieceArea > 0 {
-					v = piecesHalf(v / pieceArea)
-					unit = "片"
+					if roundMode == "half" {
+						v = piecesHalf(v / pieceArea)
+					} else {
+						v = math.Ceil(v / pieceArea)
+					}
+					// 保留材料本身的单位（张/根），面积类才用「片」
+					if unit == "" || unit == "米" || unit == "m" || unit == "㎡" || unit == "m2" || unit == "m²" {
+						unit = "片"
+					}
 				}
 			}
 		}
@@ -471,8 +483,12 @@ func (s *Server) updateCalcRule(w http.ResponseWriter, r *http.Request) {
 		if basis != "perimeter" && basis != "layout" {
 			basis = "area"
 		}
-		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, piece_spec, factor, loss_rate, sort_order)
-			VALUES (?,?,?,?,?,?,?,?,?)`, id, name, it.Unit, basis, round2(it.PieceLen), it.PieceSpec, round2(it.Factor), round2(it.LossRate), i); err != nil {
+		roundMode := it.RoundMode
+		if roundMode != "half" {
+			roundMode = "whole"
+		}
+		if _, err := tx.Exec(`INSERT INTO calc_rule_items (rule_id, material_name, unit, basis, piece_len, piece_spec, round_mode, factor, loss_rate, sort_order)
+			VALUES (?,?,?,?,?,?,?,?,?,?)`, id, name, it.Unit, basis, round2(it.PieceLen), it.PieceSpec, roundMode, round2(it.Factor), round2(it.LossRate), i); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}

@@ -123,7 +123,14 @@
               </div>
               <div class="field f-len" v-if="it.basis === 'layout'">
                 <span class="fld-label">单块规格</span>
-                <el-input v-model="it.piece_spec" placeholder="300*600" style="width: 100px" />
+                <el-input v-model="it.piece_spec" placeholder="300*600" style="width: 96px" />
+              </div>
+              <div class="field f-round" v-if="it.basis === 'layout'">
+                <span class="fld-label">进位</span>
+                <el-select v-model="it.round_mode" style="width: 108px">
+                  <el-option label="整片(向上)" value="whole" />
+                  <el-option label="半片(0.5)" value="half" />
+                </el-select>
               </div>
               <div class="field f-len" v-else>
                 <span class="fld-label">单根长</span>
@@ -131,11 +138,11 @@
               </div>
               <el-button class="f-del" link type="danger" @click="form.items.splice(i, 1)">删除</el-button>
             </div>
-            <el-button size="small" style="margin-top: 6px" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', factor: 1, loss_rate: 5 })">
+            <el-button size="small" style="margin-top: 6px" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', round_mode: 'whole', factor: 1, loss_rate: 5 })">
               + 加一行材料
             </el-button>
             <div class="form-tip" style="margin-top: 8px">
-              按面积：用量是每 1 ㎡ 用多少；按周长：用量是每 1 米周长用多少（1 = 沿周长一圈）；按排版：填单块规格（如 300*600），按面积折算片数。
+              按面积：用量是每 1 ㎡ 用多少；按周长：用量是每 1 米周长用多少（1 = 沿周长一圈）；按排版：填单块规格（如 300*600）；整片=向上取整（石膏板/龙骨等不可切），半片=0.5 进位（扣板可切）。
             </div>
           </div>
         </el-form-item>
@@ -243,10 +250,11 @@ const form = reactive<{
     basis: 'area' | 'perimeter' | 'layout'
     piece_len: number
     piece_spec: string
+    round_mode: 'whole' | 'half'
     factor: number
     loss_rate: number
   }[]
-}>({ id: 0, category: '', name: '', note: '', items: [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', factor: 1, loss_rate: 5 }] })
+}>({ id: 0, category: '', name: '', note: '', items: [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', round_mode: 'whole', factor: 1, loss_rate: 5 }] })
 
 const totalAmount = computed(() => Number(materials.value.reduce((s, r) => s + r.amount, 0).toFixed(2)))
 const categories = computed(() => [...new Set(rules.value.map((r) => r.category).filter(Boolean))])
@@ -305,7 +313,7 @@ function resetForm() {
   form.category = ''
   form.name = ''
   form.note = ''
-  form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', factor: 1, loss_rate: 5 }]
+  form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', round_mode: 'whole', factor: 1, loss_rate: 5 }]
 }
 
 function openEditRule(r: CalcRule) {
@@ -319,11 +327,12 @@ function openEditRule(r: CalcRule) {
     basis: (i.basis as 'area' | 'perimeter' | 'layout') || 'area',
     piece_len: i.piece_len || 0,
     piece_spec: i.piece_spec || '',
+    round_mode: (i.round_mode as 'whole' | 'half') || 'whole',
     factor: i.factor,
     loss_rate: i.loss_rate,
   }))
   if (!form.items.length) {
-    form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', factor: 1, loss_rate: 5 }]
+    form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, piece_spec: '', round_mode: 'whole', factor: 1, loss_rate: 5 }]
   }
   formDialog.value = true
 }

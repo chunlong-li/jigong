@@ -71,6 +71,7 @@ export interface CalcParams {
   matName: string
   panelSpec: string
   panelDir: 'long' | 'cross'
+  panelRound: 'whole' | 'half'
   D: number
   mid: number
   shelf: number
@@ -101,6 +102,7 @@ export const DEFAULT_PARAMS: CalcParams = {
   matName: '阴阳角条',
   panelSpec: '300*600',
   panelDir: 'long',
+  panelRound: 'whole',
   D: 0.6,
   mid: 0,
   shelf: 2,
@@ -288,10 +290,11 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       a = b
       b = t
     }
-    const cols = pieceCount(L, a)
-    const rows = pieceCount(W, b)
+    const whole = p.panelRound !== 'half'
+    const cols = whole ? Math.ceil(L / a - 1e-9) : pieceCount(L, a)
+    const rows = whole ? Math.ceil(W / b - 1e-9) : pieceCount(W, b)
     const base = cols * rows
-    const pieces = halfUp(base * k)
+    const pieces = whole ? Math.ceil(base * k - 1e-9) : halfUp(base * k)
     const name = p.matName?.trim() || `扣板 ${p.panelSpec || '300*600'}`
     return {
       qty: round(L * W),

@@ -205,6 +205,7 @@ CREATE TABLE IF NOT EXISTS calc_rule_items (
 	basis         TEXT NOT NULL DEFAULT 'area',
 	piece_len     REAL NOT NULL DEFAULT 0,
 	piece_spec    TEXT NOT NULL DEFAULT '',
+	round_mode    TEXT NOT NULL DEFAULT 'whole',
 	factor        REAL NOT NULL DEFAULT 1,
 	loss_rate     REAL NOT NULL DEFAULT 0,
 	sort_order    INTEGER NOT NULL DEFAULT 0
@@ -755,6 +756,11 @@ func migrateWorkers(d *sql.DB) error {
 		}
 		if !cols["piece_spec"] {
 			if _, err := d.Exec(`ALTER TABLE calc_rule_items ADD COLUMN piece_spec TEXT NOT NULL DEFAULT ''`); err != nil {
+				return err
+			}
+		}
+		if !cols["round_mode"] {
+			if _, err := d.Exec(`ALTER TABLE calc_rule_items ADD COLUMN round_mode TEXT NOT NULL DEFAULT 'whole'`); err != nil {
 				return err
 			}
 		}
