@@ -59,11 +59,83 @@
       </el-tab-pane>
     </el-tabs>
 
+    <!-- 规则编辑弹窗 -->
+    <el-dialog v-model="formDialog" :title="form.id ? '编辑算料规则' : '新增算料规则'" width="680px">
+      <el-form label-width="76px">
+        <el-form-item label="分类">
+          <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="如：吊顶 / 隔墙 / 柜体" style="width: 200px">
+            <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="规则名">
+          <el-input v-model="form.name" placeholder="如：木饰面墙面" style="width: 300px" />
+        </el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="form.note" placeholder="如：每 1 ㎡ 墙面" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="用料">
+          <div style="width: 100%">
+            <div class="rule-head">
+              <span style="width: 210px">材料</span>
+              <span style="width: 70px">单位</span>
+              <span style="width: 110px">计量</span>
+              <span style="width: 110px">用量</span>
+              <span style="width: 90px">损耗%</span>
+              <span style="width: 100px">单根长</span>
+            </div>
+            <div v-for="(it, i) in form.items" :key="i" class="rule-row">
+              <el-select
+                v-model="it.material_name"
+                filterable
+                allow-create
+                clearable
+                default-first-option
+                placeholder="选材料 / 输新名"
+                style="width: 210px"
+                @change="(v: string) => onMaterialPick(v, it)"
+              >
+                <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
+                  <span>{{ m.name }}</span>
+                  <span style="float: right; color: #909399; font-size: 12px">
+                    {{ m.unit }}{{ m.price ? ' ¥' + m.price : ' 待定价' }}
+                  </span>
+                </el-option>
+              </el-select>
+              <el-input v-model="it.unit" placeholder="单位" style="width: 70px" />
+              <el-select v-model="it.basis" style="width: 110px">
+                <el-option label="按面积" value="area" />
+                <el-option label="按周长" value="perimeter" />
+              </el-select>
+              <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 110px" />
+              <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 90px" />
+              <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" style="width: 100px" />
+              <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
+            </div>
+            <el-button size="small" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
+              + 加一行材料
+            </el-button>
+            <div class="form-tip" style="margin-top: 8px">
+              按面积：用量是每 1 ㎡ 用多少；按周长：用量是每 1 米周长用多少（1 = 沿周长一圈）；单根长填了就换算成根数。
+            </div>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="formDialog = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveRule">{{ form.id ? '保存修改' : '保存' }}</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 算料规则弹窗 -->
     <el-dialog v-model="rulesDialog" title="算料规则" width="760px" top="5vh">
-      <p class="form-tip" style="margin-top: 0">
-        报价单挑选工序时可选一条规则，接单后按「数量 × 系数 × (1+损耗%)」自动生成材料清单。
-      </p>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px">
+        <el-button type="primary" @click="openNewRule">
+          <el-icon><Plus /></el-icon>新增规则
+        </el-button>
+        <span class="form-tip" style="margin: 0">
+          报价单挑选工序时挂规则，保存/接单后按「数量 × 系数 × (1+损耗%)」出材料
+        </span>
+      </div>
 
       <div v-for="grp in groups" :key="grp.category" class="grp-block">
         <div class="sub-title">{{ grp.category || '未分类' }}</div>
@@ -94,53 +166,6 @@
         </el-collapse>
       </div>
 
-      <el-divider content-position="left">{{ form.id ? '编辑规则' : '新增自定义规则' }}</el-divider>
-      <div style="display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap">
-        <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="分类（如：吊顶）" style="width: 180px">
-          <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
-        </el-select>
-        <el-input v-model="form.name" placeholder="规则名，如：木饰面墙面" style="width: 220px" />
-      </div>
-      <div v-for="(it, i) in form.items" :key="i" class="rule-row">
-        <el-select
-          v-model="it.material_name"
-          filterable
-          allow-create
-          clearable
-          default-first-option
-          placeholder="选材料 / 输入新名称"
-          style="width: 210px"
-          @change="(v: string) => onMaterialPick(v, it)"
-        >
-          <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
-            <span>{{ m.name }}</span>
-            <span style="float: right; color: #909399; font-size: 12px">
-              {{ m.unit }}{{ m.price ? ' ¥' + m.price : ' 待定价' }}
-            </span>
-          </el-option>
-        </el-select>
-        <el-input v-model="it.unit" placeholder="单位" style="width: 70px" />
-        <el-select v-model="it.basis" style="width: 110px">
-          <el-option label="按面积" value="area" />
-          <el-option label="按周长" value="perimeter" />
-        </el-select>
-        <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 110px" />
-        <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 90px" />
-        <span class="form-tip">%</span>
-        <span class="form-tip">单根长</span>
-        <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" style="width: 100px" />
-        <span class="form-tip">米</span>
-        <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
-      </div>
-      <el-button size="small" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
-        + 加一行材料
-      </el-button>
-
-      <template #footer>
-        <el-button @click="rulesDialog = false">关闭</el-button>
-        <el-button v-if="form.id" @click="resetForm">取消编辑</el-button>
-        <el-button type="primary" :loading="saving" @click="saveRule">{{ form.id ? '保存修改' : '保存自定义规则' }}</el-button>
-      </template>
     </el-dialog>
   </div>
 </template>
@@ -161,6 +186,12 @@ const materials = ref<{ name: string; unit: string; qty: number; price: number; 
 const loading = ref(false)
 
 const rulesDialog = ref(false)
+const formDialog = ref(false)
+
+function openNewRule() {
+  resetForm()
+  formDialog.value = true
+}
 const materialOptions = ref<PriceItem[]>([])
 
 // 选到已有材料时顺手带上单位；新名称则留给后端自动建档
@@ -288,6 +319,7 @@ async function saveRule() {
       ElMessage.success('规则已保存')
     }
     resetForm()
+    formDialog.value = false
     await loadRules()
   } catch (e: any) {
     ElMessage.error(e.message)
@@ -331,6 +363,13 @@ onMounted(loadQuotations)
 .grp-name {
   font-weight: 600;
   font-size: 14px;
+}
+.rule-head {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 6px;
 }
 .rule-row {
   display: flex;
