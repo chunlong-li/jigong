@@ -291,7 +291,10 @@ function openEditRule(r: CalcRule) {
     factor: i.factor,
     loss_rate: i.loss_rate,
   }))
-  if (!form.items.length) form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 }]
+  if (!form.items.length) {
+    form.items = [{ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 }]
+  }
+  formDialog.value = true
 }
 
 async function saveRule() {
