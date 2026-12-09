@@ -60,8 +60,14 @@
     </el-tabs>
 
     <!-- 规则编辑弹窗 -->
-    <el-dialog v-model="formDialog" :title="form.id ? '编辑算料规则' : '新增算料规则'" width="900px" top="5vh">
-      <el-form label-width="76px">
+    <el-dialog
+      v-model="formDialog"
+      :title="form.id ? '编辑算料规则' : '新增算料规则'"
+      width="92%"
+      class="rule-form-dialog"
+      top="5vh"
+    >
+      <el-form :label-width="isMobile ? '56px' : '76px'" :label-position="isMobile ? 'top' : 'right'">
         <el-form-item label="分类">
           <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="如：吊顶 / 隔墙 / 柜体" style="width: 200px">
             <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
@@ -75,41 +81,50 @@
         </el-form-item>
         <el-form-item label="用料">
           <div class="rule-table">
-            <div class="rule-head">
-              <span>材料</span>
-              <span>单位</span>
-              <span>计量</span>
-              <span>用量</span>
-              <span>损耗%</span>
-              <span>单根长</span>
-              <span></span>
-            </div>
             <div v-for="(it, i) in form.items" :key="i" class="rule-row">
-              <el-select
-                v-model="it.material_name"
-                filterable
-                allow-create
-                clearable
-                default-first-option
-                placeholder="选材料/输新名"
-                @change="(v: string) => onMaterialPick(v, it)"
-              >
-                <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
-                  <span>{{ m.name }}</span>
-                  <span style="float: right; color: #909399; font-size: 12px">
-                    {{ m.unit }}{{ m.price ? ' ¥' + m.price : ' 待定价' }}
-                  </span>
-                </el-option>
-              </el-select>
-              <el-input v-model="it.unit" placeholder="单位" />
-              <el-select v-model="it.basis">
-                <el-option label="按面积" value="area" />
-                <el-option label="按周长" value="perimeter" />
-              </el-select>
-              <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" controls-position="right" />
-              <el-input-number v-model="it.loss_rate" :min="0" :precision="1" controls-position="right" />
-              <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" controls-position="right" />
-              <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
+              <div class="field f-mat">
+                <span class="fld-label">材料</span>
+                <el-select
+                  v-model="it.material_name"
+                  filterable
+                  allow-create
+                  clearable
+                  default-first-option
+                  placeholder="选材料/输新名"
+                  @change="(v: string) => onMaterialPick(v, it)"
+                >
+                  <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
+                    <span>{{ m.name }}</span>
+                    <span style="float: right; color: #909399; font-size: 12px">
+                      {{ m.unit }}{{ m.price ? ' ¥' + m.price : ' 待定价' }}
+                    </span>
+                  </el-option>
+                </el-select>
+              </div>
+              <div class="field f-unit">
+                <span class="fld-label">单位</span>
+                <el-input v-model="it.unit" placeholder="单位" />
+              </div>
+              <div class="field f-basis">
+                <span class="fld-label">计量</span>
+                <el-select v-model="it.basis">
+                  <el-option label="按面积" value="area" />
+                  <el-option label="按周长" value="perimeter" />
+                </el-select>
+              </div>
+              <div class="field f-factor">
+                <span class="fld-label">用量</span>
+                <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" controls-position="right" />
+              </div>
+              <div class="field f-loss">
+                <span class="fld-label">损耗%</span>
+                <el-input-number v-model="it.loss_rate" :min="0" :precision="1" controls-position="right" />
+              </div>
+              <div class="field f-len">
+                <span class="fld-label">单根长</span>
+                <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" controls-position="right" />
+              </div>
+              <el-button class="f-del" link type="danger" @click="form.items.splice(i, 1)">删除</el-button>
             </div>
             <el-button size="small" style="margin-top: 6px" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
               + 加一行材料
@@ -178,6 +193,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRule, type Quotation } from '../api'
 import { money } from '../utils/format'
 
+const isMobile = useIsMobile()
 const tab = ref<'list' | 'size' | 'quote'>('list')
 const quotations = ref<Quotation[]>([])
 const quotationId = ref<number | undefined>(undefined)
@@ -350,6 +366,20 @@ onMounted(loadQuotations)
 </script>
 
 <style scoped>
+:deep(.rule-form-dialog) {
+  max-width: 900px;
+}
+:deep(.rule-form-dialog .el-dialog__body) {
+  padding: 12px 16px;
+}
+@media (max-width: 768px) {
+  :deep(.rule-form-dialog) {
+    width: 94% !important;
+  }
+  :deep(.rule-form-dialog .el-form-item__label) {
+    padding-bottom: 2px;
+  }
+}
 .grp-block {
   margin-bottom: 12px;
 }
@@ -370,33 +400,74 @@ onMounted(loadQuotations)
 .rule-table {
   width: 100%;
 }
-.rule-head,
 .rule-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) 70px 96px 104px 84px 92px 34px;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
   align-items: center;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px dashed #e4e7ed;
+  border-radius: 8px;
+  background: #fafafa;
 }
-.rule-head {
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fld-label {
   font-size: 12px;
   color: #909399;
-  margin-bottom: 8px;
+  white-space: nowrap;
 }
-.rule-row {
-  margin-bottom: 8px;
+.f-mat {
+  flex: 1 1 240px;
+  min-width: 200px;
 }
-.rule-row :deep(.el-select),
-.rule-row :deep(.el-input),
-.rule-row :deep(.el-input-number) {
-  width: 100% !important;
+.f-mat :deep(.el-select) {
+  width: 100%;
 }
-@media (max-width: 900px) {
-  .rule-table {
-    overflow-x: auto;
-  }
-  .rule-head,
+.f-unit :deep(.el-input) {
+  width: 78px;
+}
+.f-basis :deep(.el-select) {
+  width: 104px;
+}
+.f-factor :deep(.el-input-number) {
+  width: 110px;
+}
+.f-loss :deep(.el-input-number) {
+  width: 86px;
+}
+.f-len :deep(.el-input-number) {
+  width: 96px;
+}
+.f-del {
+  margin-left: auto;
+}
+@media (max-width: 768px) {
   .rule-row {
-    min-width: 640px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+    padding: 8px;
+  }
+  .f-mat {
+    grid-column: 1 / -1;
+  }
+  .f-del {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    justify-self: end;
+  }
+  .field :deep(.el-select),
+  .field :deep(.el-input),
+  .field :deep(.el-input-number) {
+    width: 100% !important;
+  }
+  .fld-label {
+    min-width: 40px;
   }
 }
 </style>
