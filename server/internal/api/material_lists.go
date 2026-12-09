@@ -28,14 +28,15 @@ type MaterialList struct {
 
 // matPrice 材料单价：按件价 + 每平方价
 type matPrice struct {
-	Piece float64
-	Area  float64
+	Piece     float64
+	Area      float64
+	PieceArea float64
 }
 
 // materialPriceMap 当前材料单价（按名称）。
 func (s *Server) materialPriceMap() map[string]matPrice {
 	out := map[string]matPrice{}
-	rows, err := s.db.Query(`SELECT name, price, price_area FROM price_items WHERE kind = 'material'`)
+	rows, err := s.db.Query(`SELECT name, price, price_area, piece_area FROM price_items WHERE kind = 'material'`)
 	if err != nil {
 		return out
 	}
@@ -43,7 +44,7 @@ func (s *Server) materialPriceMap() map[string]matPrice {
 	for rows.Next() {
 		var name string
 		var p matPrice
-		if err := rows.Scan(&name, &p.Piece, &p.Area); err == nil {
+		if err := rows.Scan(&name, &p.Piece, &p.Area, &p.PieceArea); err == nil {
 			out[name] = p
 		}
 	}
@@ -52,8 +53,15 @@ func (s *Server) materialPriceMap() map[string]matPrice {
 
 // unitPrice 按清单行的单位取价：㎡ 用每平方价（没填则退回件价）
 func (p matPrice) unitPrice(unit string) float64 {
-	if (unit == "㎡" || unit == "m2" || unit == "m²") && p.Area > 0 {
-		return p.Area
+	if unit == "㎡" || unit == "m2" || unit == "m²" {
+		if p.Area > 0 {
+			return p.Area
+		}
+		return p.Piece
+	}
+	if p.Piece == 0 && p.Area > 0 && p.PieceArea > 0 {
+		// 每片单价 = 每平方单价 × 每片面积
+		return round2(p.Area * p.PieceArea)
 	}
 	return p.Piece
 }

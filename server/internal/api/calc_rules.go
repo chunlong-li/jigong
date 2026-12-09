@@ -456,11 +456,11 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			sp := specs[r.Name]
 			pa := sp.PieceArea
 			switch {
-			// 材料有每平方价 → 按平方算
+			// 材料有每平方价
 			case sp.PriceArea > 0:
-				// 系数 ≥1 说明算出来的是「片数」，再按每片面积折回 ㎡
-				if r.Factor >= 1 && pa > 0 {
-					v = v * pa
+				if r.Factor >= 1 {
+					// 系数 ≥1 → 结果本身就是件数，单价按「平方价 × 每片面积」折算
+					unit = "片"
 				}
 			case math.Abs(r.Factor-1) < 1e-9 && pa > 0:
 				v = math.Ceil(v/pa-1e-9)
@@ -490,8 +490,13 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	for name, a := range sum {
 		sp := specs[name]
 		price := sp.Price
-		if (a.Unit == "㎡" || a.Unit == "m2" || a.Unit == "m²") && sp.PriceArea > 0 {
-			price = sp.PriceArea
+		if a.Unit == "㎡" || a.Unit == "m2" || a.Unit == "m²" {
+			if sp.PriceArea > 0 {
+				price = sp.PriceArea
+			}
+		} else if price == 0 && sp.PriceArea > 0 && sp.PieceArea > 0 {
+			// 每片单价 = 每平方单价 × 每片面积
+			price = round2(sp.PriceArea * sp.PieceArea)
 		}
 		out = append(out, map[string]any{
 			"name": name, "unit": a.Unit, "qty": round2(a.Qty),
