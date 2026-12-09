@@ -150,6 +150,7 @@
       :worker-rate="(w: any) => (form.quote_type === '同行报价' ? w.internal_rate : w.external_rate)"
       @add="onPicked"
       @manual="addItem"
+      @update:model-value="(v: boolean) => { if (!v) replaceIndex = -1 }"
     />
 
     <el-dialog v-model="dialog" :title="editing ? '编辑报价单' : '新建报价单'" width="980px" top="5vh">
@@ -237,20 +238,10 @@
             </div>
             <div class="item-field">
               <label>项目名称</label>
-              <el-cascader
-                v-if="row.path && row.path.length"
-                v-model="row.path"
-                :options="cascaderOptions"
-                :props="{ expandTrigger: 'hover' }"
-                :show-all-levels="false"
-                size="small"
-                clearable
-                filterable
-                style="width: 100%"
-                placeholder="选择分类 / 条目"
-                @change="(val: any) => onPickItem(row, val)"
-              />
-              <el-input v-else v-model="row.name" size="small" placeholder="名称（如：工时）" />
+              <div class="item-name-row">
+                <el-input v-model="row.name" size="small" placeholder="名称（如：工时）" />
+                <el-button size="small" @click="openPickerFor(i)">选价格</el-button>
+              </div>
             </div>
             <div class="item-grid2">
               <div class="item-field">
@@ -734,7 +725,31 @@ async function openEdit(row: Quotation) {
 }
 
 // 从价格选择器带回来的明细
+const replaceIndex = ref(-1)
+
+function openPickerFor(i: number) {
+  replaceIndex.value = i
+  pickerOpen.value = true
+}
+
 function onPicked(row: PickedRow) {
+  if (replaceIndex.value >= 0) {
+    const target = form.items[replaceIndex.value]
+    if (target) {
+      Object.assign(target, {
+        room: row.room || target.room,
+        name: row.name,
+        spec: row.size,
+        unit: row.unit,
+        mode: row.mode,
+        path: row.path,
+        quantity: row.quantity,
+        unit_price: row.unit_price,
+      })
+    }
+    replaceIndex.value = -1
+    return
+  }
   form.items.push({
     room: row.room,
     name: row.name,
@@ -911,6 +926,12 @@ onMounted(async () => {
 .item-no {
   font-size: 12px;
   color: #909399;
+}
+
+.item-name-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .item-field {

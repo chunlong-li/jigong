@@ -113,6 +113,7 @@
       :worker-rate="(w: any) => (priceBase === 'external' ? w.external_rate : w.internal_rate)"
       @add="onPicked"
       @manual="addItem"
+      @update:model-value="(v: boolean) => { if (!v) replaceIndex = -1 }"
     />
 
     <el-dialog v-model="dialog" :title="editingId ? '编辑结算单' : '新建结算单'" width="960px" top="5vh">
@@ -251,20 +252,12 @@
             </div>
             <div class="item-field">
               <label>名称</label>
-              <el-cascader
-                v-if="form.contract_type !== '点工' && row.path && row.path.length"
-                v-model="row.path"
-                :options="cascaderOptions"
-                :props="{ expandTrigger: 'hover' }"
-                :show-all-levels="false"
-                size="small"
-                clearable
-                filterable
-                style="width: 100%"
-                placeholder="选择分类 / 条目"
-                @change="(val: any) => onPickItem(row, val)"
-              />
-              <el-input v-else v-model="row.name" size="small" placeholder="名称（如：工时）" />
+              <div class="item-name-row">
+                <el-input v-model="row.name" size="small" placeholder="名称（如：工时）" />
+                <el-button v-if="form.contract_type !== '点工'" size="small" @click="openPickerFor(i)">
+                  选价格
+                </el-button>
+              </div>
             </div>
             <div class="item-grid2">
               <div class="item-field">
@@ -1075,7 +1068,31 @@ function onCustomerChange(v: string) {
   form.customer_id = hit ? hit.id : 0
 }
 
+const replaceIndex = ref(-1)
+
+function openPickerFor(i: number) {
+  replaceIndex.value = i
+  pickerOpen.value = true
+}
+
 function onPicked(row: PickedRow) {
+  if (replaceIndex.value >= 0) {
+    const target = form.items[replaceIndex.value]
+    if (target) {
+      Object.assign(target, {
+        room: row.room || target.room,
+        name: row.name,
+        size: row.size,
+        unit: row.unit,
+        mode: row.mode,
+        path: row.path,
+        quantity: row.quantity,
+        unit_price: row.unit_price,
+      })
+    }
+    replaceIndex.value = -1
+    return
+  }
   form.items.push({
     room: row.room,
     name: row.name,

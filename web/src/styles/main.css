@@ -581,3 +581,54 @@ body {
     font-size: 13px;
   }
 }
+
+/* ===== 防止横向溢出导致手机端被「缩小适配」 ===== */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#app {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.gj-main {
+  overflow-x: hidden;
+}
+
+/* 浮层不超出屏幕 */
+.el-popper,
+.el-select__popper,
+.el-cascader__dropdown {
+  max-width: 92vw;
+}
+
+.el-cascader-panel {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  /* 表格只在自身容器里横向滚动，不撑开页面 */
+  .el-table {
+    max-width: 100%;
+  }
+
+  .items-scroll,
+  .card {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .el-dialog__body {
+    overflow-x: hidden;
+  }
+
+  /* 下拉面板贴近屏幕边缘时留白 */
+  .el-select__popper,
+  .el-cascader__dropdown {
+    min-width: 0 !important;
+  }
+}
