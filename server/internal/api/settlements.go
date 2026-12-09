@@ -511,15 +511,9 @@ func (s *Server) updateSettlement(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
-	out, err := s.findSettlement(id)
-	if err != nil {
-		fail(w, 500, err.Error())
-		return
-	}
-	writeJSON(w, 200, out)
+	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
 
-// settleSettlement 标记为「已结」。
 func (s *Server) settleSettlement(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err != nil {
@@ -542,12 +536,36 @@ func (s *Server) settleSettlement(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "该结算单已经结清")
 		return
 	}
+	// 结算结清后，把对应的报价单自动标记为已完成（未标记的才动）
+	s.completeQuotationOfSettlement(id)
+
 	out, err := s.findSettlement(id)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
 	writeJSON(w, 200, out)
+}
+
+// completeQuotationOfSettlement 找到结算单对应项目的报价单，未完成则自动标记完成。
+func (s *Server) completeQuotationOfSettlement(settlementID int64) {
+	var projectID int64
+	var projectName string
+	if err := s.db.QueryRow(`SELECT COALESCE(project_id,0), project_name FROM settlements WHERE id = ?`, settlementID).
+		Scan(&projectID, &projectName); err != nil {
+		return
+	}
+	// 优先按项目关联，其次按项目名匹配
+	if projectID > 0 {
+		if _, err := s.db.Exec(`UPDATE quotations SET completed = 1, completed_at = ?
+			WHERE project_id = ? AND completed = 0`, now(), projectID); err == nil {
+			return
+		}
+	}
+	if projectName != "" {
+		_, _ = s.db.Exec(`UPDATE quotations SET completed = 1, completed_at = ?
+			WHERE project_id IS NULL AND project_name = ? AND completed = 0`, now(), projectName)
+	}
 }
 
 // updateSettlementPayment 修改一条已收记录（改金额会同步调整结算单已收金额）。
