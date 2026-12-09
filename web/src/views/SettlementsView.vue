@@ -240,7 +240,65 @@
           </div>
         </div>
 
-        <div class="items-scroll">
+        <!-- 手机端：逐条卡片编辑 -->
+        <div v-if="isMobile" class="m-list item-cards">
+          <div class="m-card item-card" v-for="(row, i) in form.items" :key="i">
+            <div class="item-head">
+              <span class="item-no">#{{ i + 1 }}</span>
+              <el-button link type="danger" @click="form.items.splice(i, 1)">
+                <el-icon><Delete /></el-icon>删除
+              </el-button>
+            </div>
+            <div class="item-field">
+              <label>名称</label>
+              <el-cascader
+                v-if="form.contract_type !== '点工' && row.path && row.path.length"
+                v-model="row.path"
+                :options="cascaderOptions"
+                :props="{ expandTrigger: 'hover' }"
+                :show-all-levels="false"
+                size="small"
+                clearable
+                filterable
+                style="width: 100%"
+                placeholder="选择分类 / 条目"
+                @change="(val: any) => onPickItem(row, val)"
+              />
+              <el-input v-else v-model="row.name" size="small" placeholder="名称（如：工时）" />
+            </div>
+            <div class="item-grid2">
+              <div class="item-field">
+                <label>备注</label>
+                <el-input v-model="row.room" size="small" placeholder="客厅" />
+              </div>
+              <div class="item-field">
+                <label>单位</label>
+                <el-input v-model="row.unit" size="small" placeholder="㎡" />
+              </div>
+              <div class="item-field">
+                <label>数量</label>
+                <el-input-number v-model="row.quantity" size="small" :min="0" :precision="3" :controls="false" style="width: 100%" />
+              </div>
+              <div class="item-field">
+                <label>单价</label>
+                <el-input-number v-model="row.unit_price" size="small" :min="0" :precision="2" :controls="false" style="width: 100%" />
+              </div>
+            </div>
+            <div class="item-grid2">
+              <div class="item-field">
+                <label>尺寸</label>
+                <el-input v-model="row.size" size="small" placeholder="5*6 或 5+6" @change="onSizeChange(row)" />
+              </div>
+              <div class="item-field">
+                <label>金额</label>
+                <span class="money pos item-amount">¥ {{ money(row.quantity * row.unit_price) }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="!form.items.length" class="m-empty">点工可自动带出，其它承包方式从施工价格选择</div>
+        </div>
+
+        <div v-else class="items-scroll">
           <el-table :data="form.items" size="small" border empty-text="点工可自动带出，其它承包方式从施工价格选择">
           <el-table-column label="序号" width="52" align="center">
             <template #default="{ $index }">{{ $index + 1 }}</template>
@@ -1198,6 +1256,49 @@ onMounted(async () => {
 
 .auto-row .form-tip {
   margin: 0;
+}
+
+.item-cards {
+  margin-top: 4px;
+}
+
+.item-card {
+  padding: 12px;
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.item-no {
+  font-size: 12px;
+  color: #909399;
+}
+
+.item-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.item-field label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.item-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+
+.item-amount {
+  font-size: 15px;
+  line-height: 32px;
 }
 
 .items-scroll {
