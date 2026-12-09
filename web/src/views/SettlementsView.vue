@@ -449,36 +449,76 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="viewDialog" :title="'结算单 · ' + (viewRow?.settle_no || '')" width="760px">
-      <el-descriptions :column="2" border size="small">
-        <el-descriptions-item label="项目">{{ viewRow?.project_name }}</el-descriptions-item>
-        <el-descriptions-item label="承包方式">{{ viewRow?.contract_type || '包工包料' }}</el-descriptions-item>
-        <el-descriptions-item label="期间">
-          {{ viewRow?.period_start || '-' }} 至 {{ viewRow?.period_end || '-' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="结算日期">{{ viewRow?.settle_date }}</el-descriptions-item>
-        <el-descriptions-item label="客户">{{ viewRow?.customer_name || viewRow?.payee || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="扣款">¥ {{ money(viewRow?.deduction) }}</el-descriptions-item>
-        <el-descriptions-item label="应付金额">
-          <span class="money pos">¥ {{ money(viewRow?.payable) }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="已收金额">
-          <span class="money">¥ {{ money(viewRow?.received) }}</span>
-        </el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="viewRow?.items ?? []" size="small" border style="margin-top: 12px" max-height="320">
-        <el-table-column prop="room" label="房间" width="90" show-overflow-tooltip />
-        <el-table-column prop="name" label="名称" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="spec" label="尺寸" width="120" show-overflow-tooltip />
-        <el-table-column prop="unit" label="单位" width="70" align="center" />
-        <el-table-column prop="quantity" label="数量" width="100" align="right" />
-        <el-table-column label="单价" width="110" align="right">
-          <template #default="{ row }">{{ money(row.unit_price) }}</template>
-        </el-table-column>
-        <el-table-column label="金额" width="120" align="right">
-          <template #default="{ row }"><span class="money">{{ money(row.amount) }}</span></template>
-        </el-table-column>
-      </el-table>
+    <el-dialog
+      v-model="viewDialog"
+      :title="'结算单 · ' + (viewRow?.settle_no || '')"
+      :width="isMobile ? '94%' : '760px'"
+    >
+      <!-- 手机端：信息竖排 + 明细卡片 -->
+      <template v-if="isMobile">
+        <div class="view-meta">
+          <div class="view-meta-row"><span>项目</span><b>{{ viewRow?.project_name || '—' }}</b></div>
+          <div class="view-meta-row"><span>客户</span><b>{{ viewRow?.customer_name || viewRow?.payee || '—' }}</b></div>
+          <div class="view-meta-row"><span>承包方式</span><b>{{ viewRow?.contract_type || '包工包料' }}</b></div>
+          <div class="view-meta-row"><span>期间</span><b>{{ viewRow?.period_start || '-' }} 至 {{ viewRow?.period_end || '-' }}</b></div>
+          <div class="view-meta-row"><span>结算日期</span><b>{{ viewRow?.settle_date }}</b></div>
+          <div class="view-meta-row"><span>扣款</span><b>¥ {{ money(viewRow?.deduction) }}</b></div>
+          <div class="view-meta-row">
+            <span>应付</span><b class="money pos">¥ {{ money(viewRow?.payable) }}</b>
+          </div>
+          <div class="view-meta-row">
+            <span>已收</span><b class="money">¥ {{ money(viewRow?.received) }}</b>
+          </div>
+        </div>
+
+        <div class="view-items">
+          <div class="view-item" v-for="(it, i) in viewRow?.items || []" :key="i">
+            <div class="view-item-main">
+              <span class="view-item-name">
+                <em v-if="it.room" class="view-room">{{ it.room }}</em>{{ it.name }}
+              </span>
+              <b class="money pos">¥ {{ money(it.amount) }}</b>
+            </div>
+            <div class="view-item-sub">
+              <template v-if="it.spec">{{ it.spec }} · </template>{{ it.quantity }} {{ it.unit }} × ¥ {{ money(it.unit_price) }}
+            </div>
+          </div>
+          <div v-if="!(viewRow?.items || []).length" class="m-empty">没有明细</div>
+        </div>
+      </template>
+
+      <!-- 桌面端 -->
+      <template v-else>
+        <el-descriptions :column="2" border size="small">
+          <el-descriptions-item label="项目">{{ viewRow?.project_name }}</el-descriptions-item>
+          <el-descriptions-item label="承包方式">{{ viewRow?.contract_type || '包工包料' }}</el-descriptions-item>
+          <el-descriptions-item label="期间">
+            {{ viewRow?.period_start || '-' }} 至 {{ viewRow?.period_end || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="结算日期">{{ viewRow?.settle_date }}</el-descriptions-item>
+          <el-descriptions-item label="客户">{{ viewRow?.customer_name || viewRow?.payee || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="扣款">¥ {{ money(viewRow?.deduction) }}</el-descriptions-item>
+          <el-descriptions-item label="应付金额">
+            <span class="money pos">¥ {{ money(viewRow?.payable) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="已收金额">
+            <span class="money">¥ {{ money(viewRow?.received) }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-table :data="viewRow?.items ?? []" size="small" border style="margin-top: 12px" max-height="320">
+          <el-table-column prop="room" label="房间" width="90" show-overflow-tooltip />
+          <el-table-column prop="name" label="名称" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="spec" label="尺寸" width="120" show-overflow-tooltip />
+          <el-table-column prop="unit" label="单位" width="70" align="center" />
+          <el-table-column prop="quantity" label="数量" width="100" align="right" />
+          <el-table-column label="单价" width="110" align="right">
+            <template #default="{ row }">{{ money(row.unit_price) }}</template>
+          </el-table-column>
+          <el-table-column label="金额" width="120" align="right">
+            <template #default="{ row }"><span class="money">{{ money(row.amount) }}</span></template>
+          </el-table-column>
+        </el-table>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -1256,6 +1296,73 @@ onMounted(async () => {
 
 .auto-row .form-tip {
   margin: 0;
+}
+
+.view-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #ebeef5;
+  margin-bottom: 10px;
+}
+
+.view-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.view-meta-row span {
+  color: #909399;
+  flex: none;
+}
+
+.view-meta-row b {
+  text-align: right;
+  font-weight: 500;
+}
+
+.view-items {
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.view-item {
+  padding: 10px 2px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.view-item-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.view-item-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.view-room {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 400;
+  color: #909399;
+  margin-right: 6px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.view-item-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #909399;
 }
 
 .item-cards {
