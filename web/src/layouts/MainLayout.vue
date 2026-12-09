@@ -6,7 +6,7 @@
         记工
       </div>
       <NavMenu />
-      <div class="gj-aside-foot">记工 v1.0 · 本地部署</div>
+      <div class="gj-aside-foot">记工 v{{ appVersion }} · 本地部署</div>
     </el-aside>
 
     <el-container>
@@ -42,7 +42,7 @@
         记工
       </div>
       <NavMenu @select="drawer = false" />
-      <div class="gj-aside-foot">记工 v1.0 · 本地部署</div>
+      <div class="gj-aside-foot">记工 v{{ appVersion }} · 本地部署</div>
     </el-drawer>
   </el-container>
 </template>
@@ -58,6 +58,16 @@ const route = useRoute()
 const router = useRouter()
 const username = ref('admin')
 const drawer = ref(false)
+const appVersion = ref('')
+
+async function loadVersion() {
+  try {
+    const v = await api.version()
+    appVersion.value = v.version || ''
+  } catch {
+    appVersion.value = ''
+  }
+}
 const isMobile = ref(false)
 
 const titles: Record<string, string> = {
@@ -79,6 +89,7 @@ function syncViewport() {
 }
 
 onMounted(async () => {
+  loadVersion()
   syncViewport()
   window.addEventListener('resize', syncViewport)
   try {
