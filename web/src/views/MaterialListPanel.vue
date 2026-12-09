@@ -52,11 +52,34 @@
       </div>
     </div>
 
-    <el-dialog v-model="dialog" :title="'材料清单 · ' + (viewing?.title || '')" width="720px" top="6vh">
-      <div class="form-tip" style="margin-bottom: 8px" v-if="viewing">
-        项目：{{ viewing.project_name || '—' }}　客户：{{ viewing.client || '—' }}　{{ viewing.created_at }}
+    <el-dialog
+      v-model="dialog"
+      :title="'材料清单 · ' + (viewing?.title || '')"
+      :width="isMobile ? '94%' : '720px'"
+      top="6vh"
+    >
+      <div v-if="viewing" class="ml-meta">
+        <div class="ml-meta-row"><span>项目</span><b>{{ viewing.project_name || '—' }}</b></div>
+        <div class="ml-meta-row"><span>客户</span><b>{{ viewing.client || '—' }}</b></div>
+        <div class="ml-meta-row"><span>时间</span><b>{{ viewing.created_at }}</b></div>
       </div>
-      <el-table :data="viewing?.items || []" size="small" border max-height="460">
+
+      <!-- 手机端：材料行列表 -->
+      <div v-if="isMobile" class="ml-list">
+        <div class="ml-row" v-for="(it, i) in viewing?.items || []" :key="i">
+          <div class="ml-row-main">
+            <span class="ml-name">{{ it.name }}</span>
+            <b class="money pos">¥ {{ money(it.amount) }}</b>
+          </div>
+          <div class="ml-row-sub">
+            {{ it.qty }} {{ it.unit }} × ¥ {{ money(it.price) }}
+          </div>
+        </div>
+        <div v-if="!(viewing?.items || []).length" class="m-empty">没有材料项</div>
+      </div>
+
+      <!-- 桌面端：表格 -->
+      <el-table v-else :data="viewing?.items || []" size="small" border max-height="460">
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column prop="name" label="材料" min-width="180" show-overflow-tooltip />
         <el-table-column prop="unit" label="单位" width="70" align="center" />
@@ -70,9 +93,12 @@
           <template #default="{ row }"><span class="money pos">{{ money(row.amount) }}</span></template>
         </el-table-column>
       </el-table>
-      <div style="margin-top: 10px; text-align: right">
-        合计：<span class="money pos">¥ {{ money(viewing?.total || 0) }}</span>
+
+      <div class="ml-total">
+        <span>合计</span>
+        <b class="money pos">¥ {{ money(viewing?.total || 0) }}</b>
       </div>
+
       <template #footer>
         <el-button @click="dialog = false">关闭</el-button>
         <el-button type="primary" @click="viewing && exportXlsx(viewing)">导出 Excel</el-button>
@@ -144,3 +170,66 @@ async function remove(row: MaterialList) {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.ml-meta {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.ml-meta-row {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.ml-meta-row span {
+  color: #909399;
+  min-width: 36px;
+}
+
+.ml-list {
+  max-height: 58vh;
+  overflow-y: auto;
+}
+
+.ml-row {
+  padding: 10px 2px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.ml-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ml-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: #303133;
+}
+
+.ml-row-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.ml-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .ml-total {
+    font-size: 15px;
+  }
+}
+</style>
