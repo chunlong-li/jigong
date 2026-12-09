@@ -413,13 +413,16 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			unit = "根"
 		}
 
-		// 板材：面积按每片面积换算成片
+		// 面积类材料的单位处理：
+		//   系数≈1 → 结果还是面积，按「每片面积」折算成片
+		//   系数≠1 → 系数本身已把面积换算成件数（如 2.7 片/㎡、0.36 张/㎡），只改单位
 		if unit == "㎡" || unit == "m2" || unit == "m²" {
-			if pa := s.materialPieceArea(r.Name); pa > 0 {
+			pa := s.materialPieceArea(r.Name)
+			switch {
+			case math.Abs(r.Factor-1) < 1e-9 && pa > 0:
 				v = math.Ceil(v/pa-1e-9)
 				unit = "片"
-			} else if r.Factor >= 1 {
-				// 系数 ≥1 时，其实算的是「每㎡几片」，按片计
+			case math.Abs(r.Factor-1) >= 1e-9:
 				unit = "片"
 			}
 		}
