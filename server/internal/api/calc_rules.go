@@ -345,62 +345,98 @@ func (s *Server) deleteCalcRule(w http.ResponseWriter, r *http.Request) {
 
 // computeQuotationMaterials 按报价单明细 + 算料规则汇总材料用量。
 func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
-	type acc struct {
-		Qty   float64
-		Unit  string
-		Price float64
+	type ruleRow struct {
+		Qty       float64
+		Name      string
+		Unit      string
+		Factor    float64
+		Loss      float64
+		PieceLen  float64
+		Basis     string
+		PieceSpec string
+		RoundMode string
 	}
-	sum := map[string]*acc{}
+
+	// 先读完，再算（单连接数据库不能在遍历 rows 时再查询）
+	raw := make([]ruleRow, 0, 64)
 	rows, err := s.db.Query(`
-		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate, cri.piece_len, cri.basis, cri.piece_spec, cri.round_mode
+		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate,
+		       cri.piece_len, cri.basis, cri.piece_spec, cri.round_mode
 		FROM quotation_items qi
 		JOIN calc_rule_items cri ON cri.rule_id = qi.calc_rule_id
 		WHERE qi.quotation_id = ?`, q.ID)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 	for rows.Next() {
-		var qty, factor, loss, pieceLen float64
-		var name, unit, basis, pieceSpec, roundMode string
-		if err := rows.Scan(&qty, &name, &unit, &factor, &loss, &pieceLen, &basis, &pieceSpec, &roundMode); err != nil {
+		var r ruleRow
+		if err := rows.Scan(&r.Qty, &r.Name, &r.Unit, &r.Factor, &r.Loss, &r.PieceLen, &r.Basis, &r.PieceSpec, &r.RoundMode); err != nil {
 			continue
 		}
-		v := qty * factor * (1 + loss/100)
+		raw = append(raw, r)
+	}
+	rows.Close()
+
+	type acc struct {
+		Qty   float64
+		Unit  string
+		Price float64
+	}
+	sum := map[string]*acc{}
+	for _, r := range raw {
+		v := r.Qty * r.Factor * (1 + r.Loss/100)
+		unit := r.Unit
+		pieceLen := r.PieceLen
+
 		// 按排版：数量 ÷ 单块面积 = 片数
-		if basis == "layout" {
-			if w, h, ok := parsePieceSpec(pieceSpec); ok && w > 0 && h > 0 {
-				pieceArea := (w / 1000) * (h / 1000)
-				if pieceArea > 0 {
-					if roundMode == "half" {
+		if r.Basis == "layout" {
+			if w, h, ok := parsePieceSpec(r.PieceSpec); ok && w > 0 && h > 0 {
+				if pieceArea := (w / 1000) * (h / 1000); pieceArea > 0 {
+					if r.RoundMode == "half" {
 						v = piecesHalf(v / pieceArea)
 					} else {
 						v = math.Ceil(v / pieceArea)
 					}
-					// 保留材料本身的单位（张/根），面积类才用「片」
 					if unit == "" || unit == "米" || unit == "m" || unit == "㎡" || unit == "m2" || unit == "m²" {
 						unit = "片"
 					}
 				}
 			}
 		}
-		// 条材：有单根长度就按根换算（不管单位写的是米还是根）
-		if pieceLen > 0 {
-			v = math.Ceil(v/pieceLen - 1e-9)
-			if unit == "" || unit == "米" || unit == "m" {
-				unit = "根"
+
+		// 条材：有单根长度就按根换算（规则里的优先，其次取材料规格）
+		if pieceLen <= 0 {
+			pieceLen = s.materialPieceLen(r.Name)
+		}
+		if pieceLen > 0 && (unit == "米" || unit == "m" || unit == "") {
+			v = math.Ceil(v/pieceLen-1e-9)
+			unit = "根"
+		}
+
+		// 板材：面积按每片面积换算成片
+		if unit == "㎡" || unit == "m2" || unit == "m²" {
+			if pa := s.materialPieceArea(r.Name); pa > 0 {
+				v = math.Ceil(v/pa-1e-9)
+				unit = "片"
 			}
 		}
-		// 整件单位（根/张/片/个…）不能有小零头，向上取整
+
+		// 整件单位（根/张/片/个…）不能有小零头
 		if discreteUnit(unit) {
 			v = math.Ceil(v - 1e-9)
 		}
-		if a, ok := sum[name]; ok {
-			a.Qty += v
+
+		if a, ok := sum[r.Name]; ok {
+			if a.Unit == unit {
+				a.Qty += v
+			} else {
+				a.Qty += v
+			}
 		} else {
-			sum[name] = &acc{Qty: v, Unit: unit}
+			sum[r.Name] = &acc{Qty: v, Unit: unit}
 		}
 	}
+
 	out := make([]map[string]any, 0, len(sum))
 	for name, a := range sum {
 		var price float64
@@ -412,7 +448,6 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 	}
 	return out
 }
-
 
 // SeedCalcRules 启动时写入内置规则。
 func SeedCalcRules(db *sql.DB) error { return seedCalcRules(db) }

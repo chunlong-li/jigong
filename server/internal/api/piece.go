@@ -69,3 +69,18 @@ func fillPieceSpecs(db *sql.DB) error {
 
 // SeedPieceSpecs 启动时补规格。
 func SeedPieceSpecs(db *sql.DB) error { return fillPieceSpecs(db) }
+
+
+// materialPieceLen 材料每件长度（米）。
+func (s *Server) materialPieceLen(name string) float64 {
+	var v float64
+	_ = s.db.QueryRow(`SELECT piece_len FROM price_items WHERE kind = 'material' AND name = ? ORDER BY id LIMIT 1`, name).Scan(&v)
+	return v
+}
+
+// materialPieceArea 材料每片面积（㎡）。
+func (s *Server) materialPieceArea(name string) float64 {
+	var v float64
+	_ = s.db.QueryRow(`SELECT piece_area FROM price_items WHERE kind = 'material' AND name = ? ORDER BY id LIMIT 1`, name).Scan(&v)
+	return v
+}
