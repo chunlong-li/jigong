@@ -2,7 +2,7 @@
   <el-input
     v-model="text"
     :placeholder="placeholder"
-    style="width: 160px"
+    class="calc-input"
     @focus="onFocus"
     @blur="commit"
     @keyup.enter="commit"
@@ -60,3 +60,14 @@ function commit() {
   text.value = String(rounded)
 }
 </script>
+
+<style scoped>
+.calc-input {
+  width: 160px;
+}
+@media (max-width: 768px) {
+  .calc-input {
+    width: 100% !important;
+  }
+}
+</style>

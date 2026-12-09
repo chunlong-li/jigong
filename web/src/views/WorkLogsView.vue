@@ -35,7 +35,28 @@
     </div>
 
     <div class="card">
-      <el-table :data="groups" v-loading="loading" empty-text="还没有记工记录">
+      <!-- 手机端卡片 -->
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+        <div class="m-card" v-for="(row, i) in groups" :key="i">
+          <div class="m-card-head">
+            <b>{{ row.project_name || '未填工地' }}</b>
+            <span class="money pos">¥ {{ money(row.amount) }}</span>
+          </div>
+          <div class="m-card-row" v-if="groupBy === 'month'"><span>月份</span><b>{{ row.month }}</b></div>
+          <div class="m-card-row"><span>工人</span><b>{{ row.worker_name }}</b></div>
+          <div class="m-card-row"><span>总天数</span><b>{{ qty(row.days) }} 天</b></div>
+          <div class="m-card-row" v-if="row.overtime_days"><span>加班</span><b>{{ qty(row.overtime_days) }} 天</b></div>
+          <div class="m-card-row" v-if="row.piece_amount"><span>计件</span><b>¥ {{ money(row.piece_amount) }}</b></div>
+          <div class="m-card-row"><span>最近</span><b>{{ row.last_date || '—' }}</b></div>
+          <div class="m-card-actions">
+            <el-button size="small" @click="openView(row)">查看</el-button>
+            <el-button size="small" type="warning" plain @click="settle(row)">结算</el-button>
+          </div>
+        </div>
+        <div v-if="!groups.length" class="m-empty">还没有记工记录</div>
+      </div>
+
+      <el-table v-else :data="groups" v-loading="loading" empty-text="还没有记工记录">
         <el-table-column v-if="groupBy === 'month'" prop="month" label="月份" width="95" />
         <el-table-column prop="project_name" label="工地" min-width="170" show-overflow-tooltip />
         <el-table-column prop="worker_name" label="工人" width="100" />
@@ -263,6 +284,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type Project, type WageSettlement, type WorkLog, type WorkLogGroup, type Worker, type WorkMode } from '../api'
 import { money, qty, today } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 const groups = ref<WorkLogGroup[]>([])
 const projects = ref<Project[]>([])

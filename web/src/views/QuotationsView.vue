@@ -211,7 +211,7 @@
 
         <div class="page-header" style="margin: 6px 0 10px">
           <strong style="font-size: 14px">报价明细</strong>
-          <div style="display: flex; gap: 8px; align-items: center">
+          <div class="detail-tools">
             <span class="form-tip">可选：{{ form.contract_type }} 的施工价格</span>
             <el-button size="small" type="primary" plain @click="pickerOpen = true">
               <el-icon><Plus /></el-icon>添加一行
@@ -219,19 +219,15 @@
             <el-button size="small" type="success" plain @click="openMaterials">
               <el-icon><Box /></el-icon>材料清单
             </el-button>
-            <el-switch
-              v-model="autoMaterials"
-              size="small"
-              inline-prompt
-              active-text="自动"
-              inactive-text="手动"
-              @change="onAutoMaterialsChange"
-            />
-            <span class="form-tip">保存时自动出材料清单（不接单也出）</span>
+            <div class="auto-row">
+              <el-switch v-model="autoMaterials" @change="onAutoMaterialsChange" />
+              <span class="form-tip">保存时自动出材料清单（不接单也出）</span>
+            </div>
           </div>
         </div>
 
-        <el-table :data="form.items" size="small" border class="items-table" empty-text="请添加报价明细">
+        <div class="items-scroll">
+          <el-table :data="form.items" size="small" border class="items-table" empty-text="请添加报价明细">
           <el-table-column label="序号" width="52" align="center">
             <template #default="{ $index }">{{ $index + 1 }}</template>
           </el-table-column>
@@ -301,6 +297,7 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
 
         <div class="table-footer">
           <span>小计：<span class="money">¥ {{ money(subtotal) }}</span></span>
@@ -819,3 +816,57 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.detail-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.auto-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-row .form-tip {
+  margin: 0;
+}
+
+.items-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .detail-tools {
+    gap: 8px;
+  }
+
+  .detail-tools .el-button {
+    flex: 1 1 40%;
+    margin-left: 0;
+  }
+
+  .detail-tools .form-tip {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .auto-row {
+    flex: 1 1 100%;
+  }
+
+  .auto-row .form-tip {
+    flex: 1;
+    font-size: 12px;
+  }
+
+  .items-scroll .el-table {
+    min-width: 860px;
+  }
+}
+</style>

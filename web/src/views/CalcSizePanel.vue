@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="toolbar" style="padding: 0 0 12px; flex-wrap: wrap; gap: 8px">
+    <div class="sz-chips">
       <button
         v-for="k in KINDS"
         :key="k.key"
@@ -346,6 +346,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.sz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 .sz-chip {
   border: 1px solid #e4e7ed;
   background: #fff;
@@ -359,6 +365,14 @@ onMounted(async () => {
   background: #1f5c4d;
   border-color: #1f5c4d;
   color: #fff;
+}
+@media (max-width: 768px) {
+  .sz-chip {
+    flex: 1 1 46%;
+    text-align: center;
+    padding: 8px 8px;
+    font-size: 13px;
+  }
 }
 .res-line {
   display: flex;

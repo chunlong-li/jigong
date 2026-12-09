@@ -111,6 +111,41 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 .tip { color: #606266; font-size: 14px; margin: 0; }
 .foot { text-align: center; color: #909399; font-size: 12px; margin: 6px 0 0; }
 
+/* 手机端：缩成右下角小圆点，避免遮挡内容 */
+@media (max-width: 768px) {
+  .sponsor-fab {
+    right: 10px;
+    top: auto;
+    bottom: 76px;
+    transform: none;
+    min-width: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px;
+    letter-spacing: 0;
+    line-height: 1.1;
+    justify-content: center;
+    gap: 0;
+    opacity: .9;
+  }
+
+  .sponsor-fab span {
+    display: none;
+  }
+
+  .sponsor-fab::after {
+    content: '赞';
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .sponsor-fab:hover {
+    transform: none;
+  }
+}
+
 /* 打印/导出 PDF 绝不出现 */
 @media print {
   .sponsor-wrap, .sponsor-fab, .sponsor-dialog,

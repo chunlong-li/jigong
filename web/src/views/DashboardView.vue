@@ -39,7 +39,19 @@
             <h3 style="margin: 0; font-size: 16px">最近记工</h3>
             <el-button link type="primary" @click="$router.push('/worklogs')">查看全部</el-button>
           </div>
-          <el-table :data="recentLogs" size="small" empty-text="还没有记工记录">
+          <div v-if="isMobile" class="m-list">
+            <div class="m-card" v-for="(row, i) in recentLogs" :key="i">
+              <div class="m-card-head">
+                <b>{{ row.worker_name || '—' }}</b>
+                <span class="money pos">¥ {{ money(row.amount) }}</span>
+              </div>
+              <div class="m-card-row"><span>日期</span><b>{{ row.work_date }}</b></div>
+              <div class="m-card-row"><span>项目</span><b>{{ row.project_name || '—' }}</b></div>
+              <div class="m-card-row"><span>计价</span><b>{{ row.mode === 'piece' ? '计件' : (row.day_type === 'half' ? '半天' : '一天') }}</b></div>
+            </div>
+            <div v-if="!recentLogs.length" class="m-empty">还没有记工记录</div>
+          </div>
+          <el-table v-else :data="recentLogs" size="small" empty-text="还没有记工记录">
             <el-table-column prop="work_date" label="日期" width="110" />
             <el-table-column prop="worker_name" label="工人" width="100" />
             <el-table-column prop="project_name" label="项目" show-overflow-tooltip />
@@ -91,6 +103,9 @@
 import { onMounted, ref } from 'vue'
 import { api, type Summary, type WorkLog } from '../api'
 import { money, qty, modeText, modeUnit } from '../utils/format'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 
 const summary = ref<Summary>({
   project_count: 0,

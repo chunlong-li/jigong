@@ -240,7 +240,8 @@
           </div>
         </div>
 
-        <el-table :data="form.items" size="small" border empty-text="点工可自动带出，其它承包方式从施工价格选择">
+        <div class="items-scroll">
+          <el-table :data="form.items" size="small" border empty-text="点工可自动带出，其它承包方式从施工价格选择">
           <el-table-column label="序号" width="52" align="center">
             <template #default="{ $index }">{{ $index + 1 }}</template>
           </el-table-column>
@@ -300,6 +301,7 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
 
         <div class="table-footer">
           <span>明细合计：<span class="money">¥ {{ money(subtotal) }}</span></span>
@@ -1179,3 +1181,57 @@ onMounted(async () => {
   await load()
 })
 </script>
+
+<style scoped>
+.detail-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.auto-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auto-row .form-tip {
+  margin: 0;
+}
+
+.items-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .detail-tools {
+    gap: 8px;
+  }
+
+  .detail-tools .el-button {
+    flex: 1 1 40%;
+    margin-left: 0;
+  }
+
+  .detail-tools .form-tip {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .auto-row {
+    flex: 1 1 100%;
+  }
+
+  .auto-row .form-tip {
+    flex: 1;
+    font-size: 12px;
+  }
+
+  .items-scroll .el-table {
+    min-width: 860px;
+  }
+}
+</style>

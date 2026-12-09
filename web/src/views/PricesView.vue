@@ -34,7 +34,21 @@
           </template>
           <div v-for="sub in materialGroups" :key="sub.category" class="sub-group">
             <div class="sub-title" v-if="sub.category">{{ sub.category }}</div>
-            <el-table :data="sub.items" size="small" border>
+            <div v-if="isMobile" class="m-list">
+              <div class="m-card" v-for="row in sub.items" :key="row.id">
+                <div class="m-card-head">
+                  <b>{{ row.name }}</b>
+                  <span class="money pos">¥ {{ money(row.price > 0 ? row.price : row.price_area) }}</span>
+                </div>
+                <div class="m-card-row" v-if="row.spec"><span>规格</span><b>{{ row.spec }}</b></div>
+                <div class="m-card-row"><span>单位</span><b>{{ row.unit || '—' }}</b></div>
+                <div class="m-card-actions">
+                  <el-button size="small" @click="openEdit(row)">编辑</el-button>
+                  <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+                </div>
+              </div>
+            </div>
+            <el-table v-else :data="sub.items" size="small" border>
               <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
               <el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip />
               <el-table-column prop="unit" label="单位" width="80" align="center" />
@@ -61,7 +75,23 @@
               <el-tag size="small" type="warning" effect="plain">{{ grp.items.length }}</el-tag>
             </div>
           </template>
-          <el-table :data="grp.items" size="small" border>
+          <div v-if="isMobile" class="m-list">
+            <div class="m-card" v-for="row in grp.items" :key="row.id">
+              <div class="m-card-head">
+                <b>{{ row.name }}</b>
+                <span class="form-tip">{{ row.unit || '' }}</span>
+              </div>
+              <div class="m-card-row"><span>包工包料·同行</span><b class="money">¥ {{ money(row.price) }}</b></div>
+              <div class="m-card-row"><span>包工包料·客户</span><b class="money pos">¥ {{ money(row.client_price) }}</b></div>
+              <div class="m-card-row"><span>包工·同行</span><b class="money">¥ {{ money(row.price_only) }}</b></div>
+              <div class="m-card-row"><span>包工·客户</span><b class="money pos">¥ {{ money(row.client_price_only) }}</b></div>
+              <div class="m-card-actions">
+                <el-button size="small" @click="openEdit(row)">编辑</el-button>
+                <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              </div>
+            </div>
+          </div>
+          <el-table v-else :data="grp.items" size="small" border>
             <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
             <el-table-column prop="spec" label="规格" min-width="130" show-overflow-tooltip />
             <el-table-column prop="unit" label="单位" width="70" align="center" />
@@ -212,6 +242,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type PriceCategory, type PriceItem } from '../api'
+import { useIsMobile } from '../composables/useIsMobile'
+
+const isMobile = useIsMobile()
 import { money } from '../utils/format'
 import CalcInput from '../components/CalcInput.vue'
 
