@@ -26,30 +26,44 @@ type MaterialList struct {
 	Items       []MaterialListItem `json:"items"`
 }
 
+// matPrice 材料单价：按件价 + 每平方价
+type matPrice struct {
+	Piece float64
+	Area  float64
+}
+
 // materialPriceMap 当前材料单价（按名称）。
-func (s *Server) materialPriceMap() map[string]float64 {
-	out := map[string]float64{}
-	rows, err := s.db.Query(`SELECT name, price FROM price_items WHERE kind = 'material'`)
+func (s *Server) materialPriceMap() map[string]matPrice {
+	out := map[string]matPrice{}
+	rows, err := s.db.Query(`SELECT name, price, price_area FROM price_items WHERE kind = 'material'`)
 	if err != nil {
 		return out
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var name string
-		var price float64
-		if err := rows.Scan(&name, &price); err == nil {
-			out[name] = price
+		var p matPrice
+		if err := rows.Scan(&name, &p.Piece, &p.Area); err == nil {
+			out[name] = p
 		}
 	}
 	return out
 }
 
+// unitPrice 按清单行的单位取价：㎡ 用每平方价（没填则退回件价）
+func (p matPrice) unitPrice(unit string) float64 {
+	if (unit == "㎡" || unit == "m2" || unit == "m²") && p.Area > 0 {
+		return p.Area
+	}
+	return p.Piece
+}
+
 // refreshListPrices 按当前材料单价重算清单金额（改价后清单立即生效）。
-func refreshListPrices(items []MaterialListItem, prices map[string]float64) float64 {
+func refreshListPrices(items []MaterialListItem, prices map[string]matPrice) float64 {
 	var total float64
 	for i := range items {
 		if p, ok := prices[items[i].Name]; ok {
-			items[i].Price = p
+			items[i].Price = p.unitPrice(items[i].Unit)
 		}
 		items[i].Amount = round2(items[i].Qty * items[i].Price)
 		total += items[i].Amount
@@ -131,7 +145,7 @@ func (s *Server) findMaterialList(id int64) (MaterialList, error) {
 }
 
 // recalcListTotal 用当前价格重算某清单合计。
-func (s *Server) recalcListTotal(listID int64, prices map[string]float64) float64 {
+func (s *Server) recalcListTotal(listID int64, prices map[string]matPrice) float64 {
 	rows, err := s.db.Query(`SELECT name, unit, qty, price, amount FROM material_list_items WHERE list_id = ?`, listID)
 	if err != nil {
 		return 0

@@ -24,7 +24,7 @@ func (s *Server) listPriceItems(w http.ResponseWriter, r *http.Request) {
 		like := "%" + v + "%"
 		args = append(args, like, like)
 	}
-	rows, err := s.db.Query(`SELECT id, kind, category, name, spec, unit, price, client_price, price_only, client_price_only, piece_len, piece_area, remark, created_at
+	rows, err := s.db.Query(`SELECT id, kind, category, name, spec, unit, price, client_price, price_only, client_price_only, price_area, piece_len, piece_area, remark, created_at
 		FROM price_items WHERE `+strings.Join(where, " AND ")+`
 		ORDER BY CASE WHEN category = '' THEN 1 ELSE 0 END, category, name, id`, args...)
 	if err != nil {
@@ -36,7 +36,7 @@ func (s *Server) listPriceItems(w http.ResponseWriter, r *http.Request) {
 	out := make([]PriceItem, 0)
 	for rows.Next() {
 		var x PriceItem
-		if err := rows.Scan(&x.ID, &x.Kind, &x.Category, &x.Name, &x.Spec, &x.Unit, &x.Price, &x.ClientPrice, &x.PriceOnly, &x.ClientPriceOnly, &x.PieceLen, &x.PieceArea, &x.Remark, &x.CreatedAt); err != nil {
+		if err := rows.Scan(&x.ID, &x.Kind, &x.Category, &x.Name, &x.Spec, &x.Unit, &x.Price, &x.ClientPrice, &x.PriceOnly, &x.ClientPriceOnly, &x.PriceArea, &x.PieceLen, &x.PieceArea, &x.Remark, &x.CreatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -65,10 +65,10 @@ func (s *Server) createPriceItem(w http.ResponseWriter, r *http.Request) {
 	}
 	t := now()
 	err := s.db.QueryRow(`INSERT INTO price_items
-		(kind, category, name, spec, unit, price, client_price, price_only, client_price_only, piece_len, piece_area, remark, created_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+		(kind, category, name, spec, unit, price, client_price, price_only, client_price_only, price_area, piece_len, piece_area, remark, created_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 		x.Kind, x.Category, x.Name, x.Spec, x.Unit, round2(x.Price), round2(x.ClientPrice),
-		round2(x.PriceOnly), round2(x.ClientPriceOnly), round2(x.PieceLen), round2(x.PieceArea), x.Remark, t).Scan(&x.ID)
+		round2(x.PriceOnly), round2(x.ClientPriceOnly), round2(x.PriceArea), round2(x.PieceLen), round2(x.PieceArea), x.Remark, t).Scan(&x.ID)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -110,9 +110,9 @@ func (s *Server) updatePriceItem(w http.ResponseWriter, r *http.Request) {
 	_ = s.db.QueryRow(`SELECT name FROM price_items WHERE id = ?`, id).Scan(&oldName)
 
 	res, err := s.db.Exec(`UPDATE price_items SET kind=?, category=?, name=?, spec=?, unit=?,
-			price=?, client_price=?, price_only=?, client_price_only=?, piece_len=?, piece_area=?, remark=? WHERE id=?`,
+			price=?, client_price=?, price_only=?, client_price_only=?, price_area=?, piece_len=?, piece_area=?, remark=? WHERE id=?`,
 		x.Kind, x.Category, x.Name, x.Spec, x.Unit, round2(x.Price), round2(x.ClientPrice),
-		round2(x.PriceOnly), round2(x.ClientPriceOnly), round2(x.PieceLen), round2(x.PieceArea), x.Remark, id)
+		round2(x.PriceOnly), round2(x.ClientPriceOnly), round2(x.PriceArea), round2(x.PieceLen), round2(x.PieceArea), x.Remark, id)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return

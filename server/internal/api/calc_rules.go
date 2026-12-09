@@ -362,13 +362,14 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		PieceLen  float64
 		PieceArea float64
 		Price     float64
+		PriceArea float64
 	}
 	specs := map[string]spec{}
-	if rows, err := s.db.Query(`SELECT name, piece_len, piece_area, price FROM price_items WHERE kind = 'material'`); err == nil {
+	if rows, err := s.db.Query(`SELECT name, piece_len, piece_area, price, price_area FROM price_items WHERE kind = 'material'`); err == nil {
 		for rows.Next() {
 			var n string
 			var sp spec
-			if err := rows.Scan(&n, &sp.PieceLen, &sp.PieceArea, &sp.Price); err == nil {
+			if err := rows.Scan(&n, &sp.PieceLen, &sp.PieceArea, &sp.Price, &sp.PriceArea); err == nil {
 				specs[n] = sp
 			}
 		}
@@ -435,8 +436,12 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		//   系数≈1 → 结果还是面积，按「每片面积」折算成片
 		//   系数≠1 → 系数本身已把面积换算成件数（如 2.7 片/㎡、0.36 张/㎡），只改单位
 		if unit == "㎡" || unit == "m2" || unit == "m²" {
-			pa := specs[r.Name].PieceArea
+			sp := specs[r.Name]
+			pa := sp.PieceArea
 			switch {
+			// 材料有每平方价 → 按平方算，不折成片
+			case sp.PriceArea > 0:
+				// 保持 ㎡
 			case math.Abs(r.Factor-1) < 1e-9 && pa > 0:
 				v = math.Ceil(v/pa-1e-9)
 				unit = "片"
@@ -463,7 +468,11 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 
 	out := make([]map[string]any, 0, len(sum))
 	for name, a := range sum {
-		price := specs[name].Price
+		sp := specs[name]
+		price := sp.Price
+		if (a.Unit == "㎡" || a.Unit == "m2" || a.Unit == "m²") && sp.PriceArea > 0 {
+			price = sp.PriceArea
+		}
 		out = append(out, map[string]any{
 			"name": name, "unit": a.Unit, "qty": round2(a.Qty),
 			"price": round2(price), "amount": round2(a.Qty * price),

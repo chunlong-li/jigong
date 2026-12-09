@@ -734,6 +734,11 @@ func migrateWorkers(d *sql.DB) error {
 		}
 	}
 
+	if cols, err := tableColumns(d, "price_items"); err == nil && !cols["price_area"] {
+		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN price_area REAL NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
 	if cols, err := tableColumns(d, "price_items"); err == nil && !cols["piece_len"] {
 		if _, err := d.Exec(`ALTER TABLE price_items ADD COLUMN piece_len REAL NOT NULL DEFAULT 0`); err != nil {
 			return err
