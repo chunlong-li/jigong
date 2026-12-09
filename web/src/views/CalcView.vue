@@ -190,7 +190,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import CalcSizePanel from './CalcSizePanel.vue'
 import MaterialListPanel from './MaterialListPanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type CalcRule, type Quotation } from '../api'
+import { api, type CalcRule, type PriceItem, type Quotation } from '../api'
+import { useIsMobile } from '../composables/useIsMobile'
 import { money } from '../utils/format'
 
 const isMobile = useIsMobile()
