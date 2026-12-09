@@ -105,6 +105,10 @@ func (s *Server) updatePriceItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "类型无效")
 		return
 	}
+	// 改名前的旧名称，用于同步算料规则与材料清单
+	var oldName string
+	_ = s.db.QueryRow(`SELECT name FROM price_items WHERE id = ?`, id).Scan(&oldName)
+
 	res, err := s.db.Exec(`UPDATE price_items SET kind=?, category=?, name=?, spec=?, unit=?,
 			price=?, client_price=?, price_only=?, client_price_only=?, piece_len=?, piece_area=?, remark=? WHERE id=?`,
 		x.Kind, x.Category, x.Name, x.Spec, x.Unit, round2(x.Price), round2(x.ClientPrice),
@@ -116,6 +120,22 @@ func (s *Server) updatePriceItem(w http.ResponseWriter, r *http.Request) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		fail(w, 404, "条目不存在")
 		return
+	}
+
+	// 材料改名后，同步算料规则里的用料名与材料清单，避免对不上
+	if x.Kind == "material" && oldName != "" && oldName != x.Name {
+		if _, err := s.db.Exec(`UPDATE calc_rule_items SET material_name = ? WHERE material_name = ?`, x.Name, oldName); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+		if _, err := s.db.Exec(`UPDATE material_list_items SET name = ? WHERE name = ?`, x.Name, oldName); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+		if _, err := s.db.Exec(`UPDATE materials SET name = ? WHERE name = ?`, x.Name, oldName); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
@@ -135,5 +155,6 @@ func (s *Server) deletePriceItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "条目不存在")
 		return
 	}
+
 	writeJSON(w, 200, map[string]string{"status": "ok"})
 }
