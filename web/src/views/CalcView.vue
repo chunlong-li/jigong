@@ -60,7 +60,7 @@
     </el-tabs>
 
     <!-- 规则编辑弹窗 -->
-    <el-dialog v-model="formDialog" :title="form.id ? '编辑算料规则' : '新增算料规则'" width="680px">
+    <el-dialog v-model="formDialog" :title="form.id ? '编辑算料规则' : '新增算料规则'" width="900px" top="5vh">
       <el-form label-width="76px">
         <el-form-item label="分类">
           <el-select v-model="form.category" filterable allow-create clearable default-first-option placeholder="如：吊顶 / 隔墙 / 柜体" style="width: 200px">
@@ -74,14 +74,15 @@
           <el-input v-model="form.note" placeholder="如：每 1 ㎡ 墙面" style="width: 100%" />
         </el-form-item>
         <el-form-item label="用料">
-          <div style="width: 100%">
+          <div class="rule-table">
             <div class="rule-head">
-              <span style="width: 210px">材料</span>
-              <span style="width: 70px">单位</span>
-              <span style="width: 110px">计量</span>
-              <span style="width: 110px">用量</span>
-              <span style="width: 90px">损耗%</span>
-              <span style="width: 100px">单根长</span>
+              <span>材料</span>
+              <span>单位</span>
+              <span>计量</span>
+              <span>用量</span>
+              <span>损耗%</span>
+              <span>单根长</span>
+              <span></span>
             </div>
             <div v-for="(it, i) in form.items" :key="i" class="rule-row">
               <el-select
@@ -90,8 +91,7 @@
                 allow-create
                 clearable
                 default-first-option
-                placeholder="选材料 / 输新名"
-                style="width: 210px"
+                placeholder="选材料/输新名"
                 @change="(v: string) => onMaterialPick(v, it)"
               >
                 <el-option v-for="m in materialOptions" :key="m.id" :label="m.name" :value="m.name">
@@ -101,17 +101,17 @@
                   </span>
                 </el-option>
               </el-select>
-              <el-input v-model="it.unit" placeholder="单位" style="width: 70px" />
-              <el-select v-model="it.basis" style="width: 110px">
+              <el-input v-model="it.unit" placeholder="单位" />
+              <el-select v-model="it.basis">
                 <el-option label="按面积" value="area" />
                 <el-option label="按周长" value="perimeter" />
               </el-select>
-              <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" style="width: 110px" />
-              <el-input-number v-model="it.loss_rate" :min="0" :precision="1" style="width: 90px" />
-              <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" style="width: 100px" />
+              <el-input-number v-model="it.factor" :min="0.001" :precision="3" :step="0.1" controls-position="right" />
+              <el-input-number v-model="it.loss_rate" :min="0" :precision="1" controls-position="right" />
+              <el-input-number v-model="it.piece_len" :min="0" :precision="2" :step="0.5" controls-position="right" />
               <el-button link type="danger" @click="form.items.splice(i, 1)">删</el-button>
             </div>
-            <el-button size="small" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
+            <el-button size="small" style="margin-top: 6px" @click="form.items.push({ material_name: '', unit: '', basis: 'area', piece_len: 0, factor: 1, loss_rate: 5 })">
               + 加一行材料
             </el-button>
             <div class="form-tip" style="margin-top: 8px">
@@ -367,18 +367,36 @@ onMounted(loadQuotations)
   font-weight: 600;
   font-size: 14px;
 }
-.rule-head {
-  display: flex;
+.rule-table {
+  width: 100%;
+}
+.rule-head,
+.rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 70px 96px 104px 84px 92px 34px;
   gap: 8px;
+  align-items: center;
+}
+.rule-head {
   font-size: 12px;
   color: #909399;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .rule-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 8px;
-  flex-wrap: wrap;
+}
+.rule-row :deep(.el-select),
+.rule-row :deep(.el-input),
+.rule-row :deep(.el-input-number) {
+  width: 100% !important;
+}
+@media (max-width: 900px) {
+  .rule-table {
+    overflow-x: auto;
+  }
+  .rule-head,
+  .rule-row {
+    min-width: 640px;
+  }
 }
 </style>
