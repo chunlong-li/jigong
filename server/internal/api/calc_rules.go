@@ -384,10 +384,16 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 				}
 			}
 		}
-		// 条材：按单根长度换算成根
-		if pieceLen > 0 && (unit == "米" || unit == "m") {
-			v = math.Ceil(v / pieceLen)
-			unit = "根"
+		// 条材：有单根长度就按根换算（不管单位写的是米还是根）
+		if pieceLen > 0 {
+			v = math.Ceil(v/pieceLen - 1e-9)
+			if unit == "" || unit == "米" || unit == "m" {
+				unit = "根"
+			}
+		}
+		// 整件单位（根/张/片/个…）不能有小零头，向上取整
+		if discreteUnit(unit) {
+			v = math.Ceil(v - 1e-9)
 		}
 		if a, ok := sum[name]; ok {
 			a.Qty += v

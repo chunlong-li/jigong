@@ -18,8 +18,11 @@ func defaultPiece(name string) (length, area float64) {
 		return 4, 0
 	case strings.Contains(n, "龙骨"): // 轻钢龙骨/主龙骨/副龙骨/边龙骨/三角龙骨/穿心龙骨…
 		return 3, 0
-	case strings.Contains(n, "角条"), strings.Contains(n, "收边条"), strings.Contains(n, "封边条"):
+	case strings.Contains(n, "角条"), strings.Contains(n, "边角"), strings.Contains(n, "收边"),
+		strings.Contains(n, "线条"), strings.Contains(n, "踢脚"):
 		return 3, 0
+	case strings.Contains(n, "封边条"):
+		return 0, 0
 	case strings.Contains(n, "板"): // 石膏板/9厘板/背板/生态板…
 		return 0, 1.22 * 2.44
 	}

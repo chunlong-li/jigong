@@ -36,3 +36,12 @@ func piecesHalf(v float64) float64 {
 	}
 	return full + 1
 }
+
+// discreteUnit 整件购买的单位（按根/张/片/个计），需要向上取整。
+func discreteUnit(unit string) bool {
+	switch unit {
+	case "根", "张", "片", "个", "只", "块", "条", "套", "副", "盒", "卷", "桶", "包", "樘", "把":
+		return true
+	}
+	return false
+}
