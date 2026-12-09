@@ -370,7 +370,24 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			var n string
 			var sp spec
 			if err := rows.Scan(&n, &sp.PieceLen, &sp.PieceArea, &sp.Price, &sp.PriceArea); err == nil {
-				specs[n] = sp
+				// 同名材料：把各条里填了的规格/价格合并起来（历史重复数据也能对上）
+				if old, ok := specs[n]; ok {
+					if old.PieceLen == 0 {
+						old.PieceLen = sp.PieceLen
+					}
+					if old.PieceArea == 0 {
+						old.PieceArea = sp.PieceArea
+					}
+					if old.Price == 0 {
+						old.Price = sp.Price
+					}
+					if old.PriceArea == 0 {
+						old.PriceArea = sp.PriceArea
+					}
+					specs[n] = old
+				} else {
+					specs[n] = sp
+				}
 			}
 		}
 		rows.Close()
@@ -439,9 +456,12 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			sp := specs[r.Name]
 			pa := sp.PieceArea
 			switch {
-			// 材料有每平方价 → 按平方算，不折成片
+			// 材料有每平方价 → 按平方算
 			case sp.PriceArea > 0:
-				// 保持 ㎡
+				// 系数 ≥1 说明算出来的是「片数」，再按每片面积折回 ㎡
+				if r.Factor >= 1 && pa > 0 {
+					v = v * pa
+				}
 			case math.Abs(r.Factor-1) < 1e-9 && pa > 0:
 				v = math.Ceil(v/pa-1e-9)
 				unit = "片"
