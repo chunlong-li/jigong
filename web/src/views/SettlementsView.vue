@@ -5,9 +5,14 @@
         <h2 class="page-title">结算单</h2>
         <div class="page-sub">对甲方结算：明细按报价单选，点工可按记工自动带工数</div>
       </div>
-      <el-button type="primary" @click="openCreate">
-        <el-icon><Plus /></el-icon>新建结算单
-      </el-button>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <span class="form-tip" v-if="unsettledTotal > 0" style="margin: 0">
+          未结合计：<b style="color: #f56c6c">¥ {{ money(unsettledTotal) }}</b>
+        </span>
+        <el-button type="primary" @click="openCreate">
+          <el-icon><Plus /></el-icon>新建结算单
+        </el-button>
+      </div>
     </div>
 
     <div class="card">
@@ -29,6 +34,12 @@
             <b class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '#67c23a' }">
               ¥ {{ money(row.received) }}
             </b>
+          </div>
+          <div class="m-card-row" v-if="unsettledOf(row) > 0">
+            <span>未结款</span><b class="money" style="color: #f56c6c">¥ {{ money(unsettledOf(row)) }}</b>
+          </div>
+          <div class="m-card-row" v-else>
+            <span>未结款</span><b class="form-tip">已结清</b>
           </div>
           <div class="m-card-actions">
             <el-button size="small" @click="openView(row)">查看</el-button>
@@ -64,6 +75,12 @@
             <span class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '' }">
               {{ money(row.received) }}
             </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="未结款" width="120" align="right">
+          <template #default="{ row }">
+            <span v-if="unsettledOf(row) > 0" class="money" style="color: #f56c6c">{{ money(unsettledOf(row)) }}</span>
+            <span v-else class="form-tip">已结清</span>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="86" align="center">
@@ -413,6 +430,16 @@ import { api, type Customer, type PriceItem, type Project, type Quotation, type 
 import { money, monthStart, today } from '../utils/format'
 import PricePicker, { type PickedRow } from '../components/PricePicker.vue'
 import { useIsMobile } from '../composables/useIsMobile'
+
+/** 未结款：未结清的单据 = 应付 − 已收 */
+function unsettledOf(row: Settlement) {
+  if (row.settled) return 0
+  return Math.max(0, Number(row.payable || 0) - Number(row.received || 0))
+}
+
+const unsettledTotal = computed(() =>
+  Number(list.value.reduce((sum, r) => sum + unsettledOf(r), 0).toFixed(2)),
+)
 
 const isMobile = useIsMobile()
 
