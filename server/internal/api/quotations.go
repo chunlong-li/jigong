@@ -47,6 +47,16 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 		x.Items = []QuotationItem{}
 		out = append(out, x)
 	}
+	rows.Close()
+
+	// 材料预算：按当前规则与材料单价重算每张报价单的材料合计
+	for i := range out {
+		var total float64
+		for _, m := range s.computeQuotationMaterials(out[i]) {
+			total += toFloat(m["amount"])
+		}
+		out[i].MaterialCost = round2(total)
+	}
 	writeJSON(w, 200, out)
 }
 

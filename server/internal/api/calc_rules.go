@@ -357,7 +357,25 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		RoundMode string
 	}
 
-	// 先读完，再算（单连接数据库不能在遍历 rows 时再查询）
+	// 先一次性取材料规格与单价（单连接数据库不能在遍历 rows 时再查询）
+	type spec struct {
+		PieceLen  float64
+		PieceArea float64
+		Price     float64
+	}
+	specs := map[string]spec{}
+	if rows, err := s.db.Query(`SELECT name, piece_len, piece_area, price FROM price_items WHERE kind = 'material'`); err == nil {
+		for rows.Next() {
+			var n string
+			var sp spec
+			if err := rows.Scan(&n, &sp.PieceLen, &sp.PieceArea, &sp.Price); err == nil {
+				specs[n] = sp
+			}
+		}
+		rows.Close()
+	}
+
+	// 再读完材料行，最后计算
 	raw := make([]ruleRow, 0, 64)
 	rows, err := s.db.Query(`
 		SELECT qi.quantity, cri.material_name, cri.unit, cri.factor, cri.loss_rate,
@@ -406,7 +424,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 
 		// 条材：有单根长度就按根换算（规则里的优先，其次取材料规格）
 		if pieceLen <= 0 {
-			pieceLen = s.materialPieceLen(r.Name)
+			pieceLen = specs[r.Name].PieceLen
 		}
 		if pieceLen > 0 && (unit == "米" || unit == "m" || unit == "") {
 			v = math.Ceil(v/pieceLen-1e-9)
@@ -417,7 +435,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		//   系数≈1 → 结果还是面积，按「每片面积」折算成片
 		//   系数≠1 → 系数本身已把面积换算成件数（如 2.7 片/㎡、0.36 张/㎡），只改单位
 		if unit == "㎡" || unit == "m2" || unit == "m²" {
-			pa := s.materialPieceArea(r.Name)
+			pa := specs[r.Name].PieceArea
 			switch {
 			case math.Abs(r.Factor-1) < 1e-9 && pa > 0:
 				v = math.Ceil(v/pa-1e-9)
@@ -445,8 +463,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 
 	out := make([]map[string]any, 0, len(sum))
 	for name, a := range sum {
-		var price float64
-		_ = s.db.QueryRow(`SELECT price FROM price_items WHERE name = ? ORDER BY id LIMIT 1`, name).Scan(&price)
+		price := specs[name].Price
 		out = append(out, map[string]any{
 			"name": name, "unit": a.Unit, "qty": round2(a.Qty),
 			"price": round2(price), "amount": round2(a.Qty * price),

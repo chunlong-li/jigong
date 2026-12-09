@@ -25,6 +25,12 @@
           <div class="m-card-row"><span>客户</span><b>{{ row.client || '—' }}</b></div>
           <div class="m-card-row"><span>日期</span><b>{{ row.quote_date }}</b></div>
           <div class="m-card-row"><span>金额</span><b class="money">¥ {{ money(row.total) }}</b></div>
+          <div class="m-card-row" v-if="row.material_cost > 0">
+            <span>材料预算</span><b class="money warn">¥ {{ money(row.material_cost) }}</b>
+          </div>
+          <div class="m-card-row" v-if="row.material_cost > 0">
+            <span>毛利</span><b class="money pos">¥ {{ money(row.total - row.material_cost) }}</b>
+          </div>
           <div class="m-card-actions">
             <el-button size="small" @click="openEdit(row)">编辑</el-button>
             <el-button size="small" type="success" plain :disabled="!!row.accepted" @click="accept(row)">
@@ -52,6 +58,18 @@
           </template>
         </el-table-column>
         <el-table-column prop="quote_date" label="日期" width="110" />
+        <el-table-column label="材料预算" width="120" align="right">
+          <template #default="{ row }">
+            <span v-if="row.material_cost > 0" class="money warn">{{ money(row.material_cost) }}</span>
+            <span v-else class="form-tip">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="毛利" width="110" align="right">
+          <template #default="{ row }">
+            <span v-if="row.material_cost > 0" class="money pos">{{ money(row.total - row.material_cost) }}</span>
+            <span v-else class="form-tip">—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="金额" width="130" align="right">
           <template #default="{ row }"><span class="money">{{ money(row.total) }}</span></template>
         </el-table-column>

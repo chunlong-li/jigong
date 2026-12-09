@@ -145,6 +145,7 @@ type Quotation struct {
 	Accepted   bool            `json:"accepted"`
 	AcceptedAt string          `json:"accepted_at"`
 	CreatedAt  string          `json:"created_at"`
+	MaterialCost float64       `json:"material_cost"`
 	Items      []QuotationItem `json:"items"`
 }
 
