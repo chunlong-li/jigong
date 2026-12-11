@@ -295,6 +295,23 @@ func money2(v float64) string {
 	return strconv.FormatFloat(round2(v), 'f', 2, 64)
 }
 
+// ensureCustomerByName 按名字找客户，没有就新建一个（客户与收款方在界面上是同一个框）。
+func (s *Server) ensureCustomerByName(name string) int64 {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return 0
+	}
+	if id := s.customerIDByName(name); id > 0 {
+		return id
+	}
+	var id int64
+	if err := s.db.QueryRow(`INSERT INTO customers (name, phone, address, remark, created_at)
+		VALUES (?, '', '', '结算/报价自动建档', ?) RETURNING id`, name, now()).Scan(&id); err != nil {
+		return 0
+	}
+	return id
+}
+
 // customerIDByName 按客户名查 ID（找不到返回 0）。
 func (s *Server) customerIDByName(name string) int64 {
 	name = strings.TrimSpace(name)

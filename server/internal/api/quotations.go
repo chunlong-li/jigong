@@ -165,7 +165,7 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
-		x.CustomerID = s.customerIDByName(x.Client)
+		x.CustomerID = s.ensureCustomerByName(x.Client)
 	}
 	x.CreatedAt = t
 	if x.ProjectID > 0 {

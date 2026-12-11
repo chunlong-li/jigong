@@ -215,7 +215,10 @@ func (s *Server) createSettlement(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
-	tx, err := s.db.Begin()
+		if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		x.CustomerID = s.ensureCustomerByName(x.Payee)
+	}
+tx, err := s.db.Begin()
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -226,9 +229,6 @@ func (s *Server) createSettlement(w http.ResponseWriter, r *http.Request) {
 	var pid any
 	if x.ProjectID > 0 {
 		pid = x.ProjectID
-	}
-	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
-		x.CustomerID = s.customerIDByName(x.Payee)
 	}
 	err = tx.QueryRow(`INSERT INTO settlements
 		(project_id, project_name, room, customer_id, contract_type, settle_no, settle_date, period_start, period_end,
@@ -475,7 +475,10 @@ func (s *Server) updateSettlement(w http.ResponseWriter, r *http.Request) {
 	}
 	x.ID = id
 
-	tx, err := s.db.Begin()
+		if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		x.CustomerID = s.ensureCustomerByName(x.Payee)
+	}
+tx, err := s.db.Begin()
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -485,9 +488,6 @@ func (s *Server) updateSettlement(w http.ResponseWriter, r *http.Request) {
 	var pid any
 	if x.ProjectID > 0 {
 		pid = x.ProjectID
-	}
-	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
-		x.CustomerID = s.customerIDByName(x.Payee)
 	}
 	if _, err := tx.Exec(`UPDATE settlements SET
 			project_id=?, project_name=?, room=?, customer_id=?, contract_type=?, settle_no=?, settle_date=?,
