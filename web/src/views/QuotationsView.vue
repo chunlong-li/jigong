@@ -236,10 +236,6 @@
             <el-button size="small" type="success" plain @click="openMaterials">
               <el-icon><Box /></el-icon>材料清单
             </el-button>
-            <div class="auto-row">
-              <el-switch v-model="autoMaterials" @change="onAutoMaterialsChange" />
-              <span class="form-tip">保存时自动出材料清单（不接单也出）</span>
-            </div>
           </div>
         </div>
 
@@ -455,40 +451,6 @@ const dialog = ref(false)
 const editing = ref(false)
 const pickerOpen = ref(false)
 const materialDialog = ref(false)
-const autoMaterials = ref(false)
-
-const AUTO_KEY = 'jigong.autoMaterials'
-
-async function loadAutoMaterials() {
-  // 先看本地，再和服务端对齐（服务端为准，取不到就沿用本地，避免莫名被关掉）
-  const local = localStorage.getItem(AUTO_KEY) === '1'
-  autoMaterials.value = local
-  try {
-    const st = await api.settings()
-    const v = st.quotation_auto_materials
-    if (v === '1' || v === '0') {
-      autoMaterials.value = v === '1'
-      localStorage.setItem(AUTO_KEY, autoMaterials.value ? '1' : '0')
-    } else if (local) {
-      // 服务端还没存过，把本地的状态补上去
-      await api.saveSettings({ quotation_auto_materials: '1' })
-    }
-  } catch {
-    /* 服务端不可用时保留本地状态 */
-  }
-}
-
-async function onAutoMaterialsChange(v: any) {
-  const on = !!v
-  autoMaterials.value = on
-  localStorage.setItem(AUTO_KEY, on ? '1' : '0')
-  try {
-    await api.saveSettings({ quotation_auto_materials: on ? '1' : '0' })
-    ElMessage.success(on ? '已开启：保存报价单自动出材料清单（一直有效）' : '已关闭自动出材料清单')
-  } catch (e: any) {
-    ElMessage.warning('已在本机记住，但同步到服务端失败：' + e.message)
-  }
-}
 const acceptMatDialog = ref(false)
 const acceptProject = ref('')
 const acceptMaterials = ref<{ name: string; unit: string; qty: number; price: number; amount: number }[]>([])
@@ -1029,11 +991,6 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 
-.auto-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 .auto-row .form-tip {
   margin: 0;
@@ -1109,14 +1066,7 @@ onMounted(async () => {
     font-size: 12px;
   }
 
-  .auto-row {
-    flex: 1 1 100%;
-  }
 
-  .auto-row .form-tip {
-    flex: 1;
-    font-size: 12px;
-  }
 
   .items-scroll .el-table {
     min-width: 860px;

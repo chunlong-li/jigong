@@ -45,6 +45,19 @@
     </el-row>
 
     <div class="card" style="margin-bottom: 16px">
+      <h3 style="margin: 0 0 14px; font-size: 16px">报价单</h3>
+      <div class="set-row">
+        <div class="set-text">
+          <div class="set-title">保存时自动生成材料清单</div>
+          <div class="form-tip" style="margin: 2px 0 0">
+            打开后，每次保存报价单都会按明细和算料规则重新生成材料清单，不用等「已接单」。对所有报价单生效。
+          </div>
+        </div>
+        <el-switch v-model="autoMaterials" :loading="autoSaving" @change="saveAutoMaterials" />
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px">
       <h3 style="margin: 0 0 14px; font-size: 16px">版本与更新</h3>
       <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
         <span>当前版本：<b class="ver-click" title="" @click="tapVersion">{{ version || '—' }}</b></span>
@@ -127,6 +140,41 @@ import { api } from '../api'
 
 const saving = ref(false)
 const form = reactive({ old_password: '', new_password: '', confirm: '' })
+
+const AUTO_KEY = 'jigong.autoMaterials'
+const autoMaterials = ref(false)
+const autoSaving = ref(false)
+
+async function loadAutoMaterials() {
+  autoMaterials.value = localStorage.getItem(AUTO_KEY) === '1'
+  try {
+    const st = await api.settings()
+    const v = st.quotation_auto_materials
+    if (v === '1' || v === '0') {
+      autoMaterials.value = v === '1'
+      localStorage.setItem(AUTO_KEY, v)
+    } else if (autoMaterials.value) {
+      await api.saveSettings({ quotation_auto_materials: '1' })
+    }
+  } catch {
+    /* 保留本地状态 */
+  }
+}
+
+async function saveAutoMaterials(v: any) {
+  const on = !!v
+  autoMaterials.value = on
+  localStorage.setItem(AUTO_KEY, on ? '1' : '0')
+  autoSaving.value = true
+  try {
+    await api.saveSettings({ quotation_auto_materials: on ? '1' : '0' })
+    ElMessage.success(on ? '已开启：保存报价单自动出材料清单' : '已关闭自动出材料清单')
+  } catch (e: any) {
+    ElMessage.warning('已在本机记住，但同步失败：' + e.message)
+  } finally {
+    autoSaving.value = false
+  }
+}
 
 const version = ref('')
 const platform = ref('')
@@ -249,6 +297,7 @@ async function doUpdateBeta() {
 }
 
 onMounted(async () => {
+  loadAutoMaterials()
   try {
     const v = await api.version()
     version.value = v.version
@@ -336,6 +385,32 @@ async function submit() {
 </script>
 
 <style scoped>
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.set-text {
+  min-width: 0;
+}
+
+.set-title {
+  font-size: 14px;
+  color: #303133;
+}
+
+@media (max-width: 768px) {
+  .set-row {
+    align-items: flex-start;
+  }
+  .set-text .form-tip {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
 .ver-click {
   cursor: pointer;
   user-select: none;
