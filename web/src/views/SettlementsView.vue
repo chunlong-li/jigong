@@ -16,93 +16,111 @@
     </div>
 
     <div class="card">
-      <div v-if="isMobile" class="m-list" v-loading="loading">
-        <div v-for="row in list" :key="row.id" class="m-card">
-          <div class="m-card-head">
-            <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
-            <el-tag size="small" :type="row.settled ? 'success' : 'info'" effect="plain">
-              {{ row.settled ? '已结' : '未结' }}
-            </el-tag>
+      <div v-for="g in groupedRows" :key="g.key" class="cust-group">
+        <div class="cust-head" @click="toggleGroup(g.key)">
+          <div class="cust-left">
+            <el-icon class="cust-caret" :class="{ open: isGroupOpen(g.key) }"><ArrowRight /></el-icon>
+            <b class="cust-name">{{ g.name }}</b>
+            <el-tag size="small" effect="plain">{{ g.rows.length }} 笔</el-tag>
           </div>
-          <div class="m-card-row"><span>编号</span><b>{{ row.settle_no }}</b></div>
-          <div class="m-card-row" v-if="row.customer_name"><span>客户</span><b>{{ row.customer_name }}</b></div>
-          <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type || '包工包料' }}</b></div>
-          <div class="m-card-row"><span>期间</span><b>{{ row.period_start || '-' }} ~ {{ row.period_end || '-' }}</b></div>
-          <div class="m-card-row"><span>应付</span><b class="money">¥ {{ money(row.payable) }}</b></div>
-          <div class="m-card-row">
-            <span>已收</span>
-            <b class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '#67c23a' }">
-              ¥ {{ money(row.received) }}
-            </b>
-          </div>
-          <div class="m-card-row" v-if="unsettledOf(row) > 0">
-            <span>未结款</span><b class="money" style="color: #f56c6c">¥ {{ money(unsettledOf(row)) }}</b>
-          </div>
-          <div class="m-card-row" v-else>
-            <span>未结款</span><b class="form-tip">已结清</b>
-          </div>
-          <div class="m-card-actions">
-            <el-button size="small" @click="openView(row)">查看</el-button>
-            <el-button size="small" :disabled="!!row.settled" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" type="warning" plain :disabled="!!row.settled" @click="openReceived(row)">已收</el-button>
-            <el-button size="small" type="primary" plain :disabled="!!row.settled" @click="settle(row)">
-              {{ row.settled ? '已结' : '标记已结' }}
-            </el-button>
-            <el-button size="small" type="success" plain @click="exportExcel(row)">导出</el-button>
-            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          <div class="cust-right">
+            <span v-if="g.unsettled > 0" class="cust-unsettled">未结 ¥{{ money(g.unsettled) }}</span>
+            <span class="form-tip">合计 ¥{{ money(g.total) }}</span>
           </div>
         </div>
-        <div v-if="!list.length" class="m-empty">还没有结算单</div>
-      </div>
+        <div v-show="isGroupOpen(g.key)" v-loading="loading">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+            <div v-for="row in g.rows" :key="row.id" class="m-card">
+              <div class="m-card-head">
+                <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
+                <el-tag size="small" :type="row.settled ? 'success' : 'info'" effect="plain">
+                  {{ row.settled ? '已结' : '未结' }}
+                </el-tag>
+              </div>
+              <div class="m-card-row"><span>编号</span><b>{{ row.settle_no }}</b></div>
+              <div class="m-card-row" v-if="row.customer_name"><span>客户</span><b>{{ row.customer_name }}</b></div>
+              <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type || '包工包料' }}</b></div>
+              <div class="m-card-row"><span>期间</span><b>{{ row.period_start || '-' }} ~ {{ row.period_end || '-' }}</b></div>
+              <div class="m-card-row"><span>应付</span><b class="money">¥ {{ money(row.payable) }}</b></div>
+              <div class="m-card-row">
+                <span>已收</span>
+                <b class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '#67c23a' }">
+                  ¥ {{ money(row.received) }}
+                </b>
+              </div>
+              <div class="m-card-row" v-if="unsettledOf(row) > 0">
+                <span>未结款</span><b class="money" style="color: #f56c6c">¥ {{ money(unsettledOf(row)) }}</b>
+              </div>
+              <div class="m-card-row" v-else>
+                <span>未结款</span><b class="form-tip">已结清</b>
+              </div>
+              <div class="m-card-actions">
+                <el-button size="small" @click="openView(row)">查看</el-button>
+                <el-button size="small" :disabled="!!row.settled" @click="openEdit(row)">编辑</el-button>
+                <el-button size="small" type="warning" plain :disabled="!!row.settled" @click="openReceived(row)">已收</el-button>
+                <el-button size="small" type="primary" plain :disabled="!!row.settled" @click="settle(row)">
+                  {{ row.settled ? '已结' : '标记已结' }}
+                </el-button>
+                <el-button size="small" type="success" plain @click="exportExcel(row)">导出</el-button>
+                <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              </div>
+            </div>
+            <div v-if="!g.rows.length" class="m-empty">还没有结算单</div>
+          </div>
 
-      <el-table v-else :data="list" v-loading="loading" empty-text="还没有结算单">
-        <el-table-column prop="settle_no" label="结算编号" width="150" />
-        <el-table-column prop="project_name" label="项目" min-width="170" show-overflow-tooltip />
-        <el-table-column prop="customer_name" label="客户" width="130" show-overflow-tooltip />
-        <el-table-column label="承包方式" width="110" align="center">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain">{{ row.contract_type || '包工包料' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="结算期间" width="195">
-          <template #default="{ row }">{{ row.period_start || '-' }} 至 {{ row.period_end || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="应付金额" width="120" align="right">
-          <template #default="{ row }"><span class="money">{{ money(row.payable) }}</span></template>
-        </el-table-column>
-        <el-table-column label="已收金额" width="120" align="right">
-          <template #default="{ row }">
-            <span class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '' }">
-              {{ money(row.received) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="未结款" width="120" align="right">
-          <template #default="{ row }">
-            <span v-if="unsettledOf(row) > 0" class="money" style="color: #f56c6c">{{ money(unsettledOf(row)) }}</span>
-            <span v-else class="form-tip">已结清</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="86" align="center">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.settled ? 'success' : 'info'" effect="plain">
-              {{ row.settled ? '已结' : '未结' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="400" align="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openView(row)">查看</el-button>
-            <el-button link type="primary" :disabled="!!row.settled" @click="openEdit(row)">编辑</el-button>
-            <el-button link :type="row.settled ? 'info' : 'warning'" :disabled="!!row.settled" @click="settle(row)">
-              {{ row.settled ? '已结' : '已结' }}
-            </el-button>
-            <el-button link type="warning" :disabled="!!row.settled" @click="openReceived(row)">已收</el-button>
-            <el-button link type="success" @click="exportExcel(row)">导出 Excel</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+
+          <el-table v-else :data="g.rows" v-loading="loading" empty-text="还没有结算单">
+            <el-table-column prop="settle_no" label="结算编号" width="150" />
+            <el-table-column prop="project_name" label="项目" min-width="170" show-overflow-tooltip />
+            <el-table-column prop="customer_name" label="客户" width="130" show-overflow-tooltip />
+            <el-table-column label="承包方式" width="110" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" effect="plain">{{ row.contract_type || '包工包料' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="结算期间" width="195">
+              <template #default="{ row }">{{ row.period_start || '-' }} 至 {{ row.period_end || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="应付金额" width="120" align="right">
+              <template #default="{ row }"><span class="money">{{ money(row.payable) }}</span></template>
+            </el-table-column>
+            <el-table-column label="已收金额" width="120" align="right">
+              <template #default="{ row }">
+                <span class="money" :style="{ color: row.received < row.payable ? '#e6a23c' : '' }">
+                  {{ money(row.received) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="未结款" width="120" align="right">
+              <template #default="{ row }">
+                <span v-if="unsettledOf(row) > 0" class="money" style="color: #f56c6c">{{ money(unsettledOf(row)) }}</span>
+                <span v-else class="form-tip">已结清</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="86" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.settled ? 'success' : 'info'" effect="plain">
+                  {{ row.settled ? '已结' : '未结' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="400" align="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openView(row)">查看</el-button>
+                <el-button link type="primary" :disabled="!!row.settled" @click="openEdit(row)">编辑</el-button>
+                <el-button link :type="row.settled ? 'info' : 'warning'" :disabled="!!row.settled" @click="settle(row)">
+                  {{ row.settled ? '已结' : '已结' }}
+                </el-button>
+                <el-button link type="warning" :disabled="!!row.settled" @click="openReceived(row)">已收</el-button>
+                <el-button link type="success" @click="exportExcel(row)">导出 Excel</el-button>
+                <el-button link type="danger" @click="remove(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+        </div>
+      </div>
+      <div v-if="!list.length" class="m-empty">还没有结算单</div>
     </div>
 
     <PricePicker
@@ -533,6 +551,55 @@ function unsettledOf(row: Settlement) {
 const unsettledTotal = computed(() =>
   Number(list.value.reduce((sum, r) => sum + unsettledOf(r), 0).toFixed(2)),
 )
+
+// ---- 按客户折叠 ----
+const openGroups = ref<Record<string, boolean>>({})
+
+function toggleGroup(key: string) {
+  openGroups.value[key] = !isGroupOpen(key)
+}
+
+function isGroupOpen(key: string) {
+  const v = openGroups.value[key]
+  if (v !== undefined) return v
+  const g = groupedRows.value.find((x) => x.key === key)
+  return !!g && g.unsettled > 0
+}
+
+const groupedRows = computed(() => {
+  const map = new Map<string, Settlement[]>()
+  for (const r of list.value) {
+    const name = (r.customer_name || r.payee || '').trim() || '未指定客户'
+    if (!map.has(name)) map.set(name, [])
+    map.get(name)!.push(r)
+  }
+  const groups = [...map.entries()].map(([name, rows]) => {
+    const sorted = rows.slice().sort((a, b) => {
+      if (!!a.settled !== !!b.settled) return a.settled ? 1 : -1
+      return (b.settle_date || '').localeCompare(a.settle_date || '') || b.id - a.id
+    })
+    let unsettled = 0
+    let total = 0
+    for (const r of sorted) {
+      unsettled += unsettledOf(r)
+      total += Number(r.payable || 0)
+    }
+    return {
+      key: name,
+      name,
+      rows: sorted,
+      unsettled: Number(unsettled.toFixed(2)),
+      total: Number(total.toFixed(2)),
+    }
+  })
+  groups.sort((a, b) => {
+    if (a.unsettled > 0 !== b.unsettled > 0) return a.unsettled > 0 ? -1 : 1
+    if (a.name === '未指定客户') return 1
+    if (b.name === '未指定客户') return -1
+    return a.name.localeCompare(b.name)
+  })
+  return groups
+})
 
 const isMobile = useIsMobile()
 
@@ -1313,6 +1380,78 @@ onMounted(async () => {
 
 .auto-row .form-tip {
   margin: 0;
+}
+
+.cust-group {
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.cust-body {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.cust-group:last-child {
+  border-bottom: none;
+}
+
+.cust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cust-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cust-name {
+  font-size: 14px;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cust-caret {
+  transition: transform .2s;
+  color: #909399;
+}
+
+.cust-caret.open {
+  transform: rotate(90deg);
+}
+
+.cust-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 13px;
+}
+
+.cust-unsettled {
+  color: #f56c6c;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .cust-head {
+    padding: 10px 2px;
+  }
+  .cust-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 12px;
+  }
 }
 
 .view-meta {

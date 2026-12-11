@@ -11,88 +11,104 @@
     </div>
 
     <div class="card">
-      <div v-if="isMobile" class="m-list" v-loading="loading">
-        <div v-for="row in list" :key="row.id" class="m-card">
-          <div class="m-card-head">
-            <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
-            <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
-            <el-tag v-else-if="row.completed" size="small" type="info" effect="plain">已完成</el-tag>
-            <el-tag v-else size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
-              {{ row.quote_type || '客户报价' }}
-            </el-tag>
+      <div v-for="g in groupedQuotes" :key="g.key" class="cust-group">
+        <div class="cust-head" @click="toggleGroup(g.key)">
+          <div class="cust-left">
+            <el-icon class="cust-caret" :class="{ open: isGroupOpen(g.key) }"><ArrowRight /></el-icon>
+            <b class="cust-name">{{ g.name }}</b>
+            <el-tag size="small" effect="plain">{{ g.rows.length }} 张</el-tag>
           </div>
-          <div class="m-card-row"><span>编号</span><b>{{ row.quote_no }}</b></div>
-          <div class="m-card-row"><span>客户</span><b>{{ row.client || '—' }}</b></div>
-          <div class="m-card-row"><span>日期</span><b>{{ row.quote_date }}</b></div>
-          <div class="m-card-row"><span>金额</span><b class="money">¥ {{ money(row.total) }}</b></div>
-          <div class="m-card-row" v-if="row.material_cost > 0">
-            <span>材料预算</span><b class="money warn">¥ {{ money(row.material_cost) }}</b>
-          </div>
-          <div class="m-card-row" v-if="row.material_cost > 0">
-            <span>毛利</span><b class="money pos">¥ {{ money(row.total - row.material_cost) }}</b>
-          </div>
-          <div class="m-card-actions">
-            <el-button size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button size="small" type="success" plain :disabled="!!row.accepted" @click="accept(row)">
-              {{ row.accepted ? '已接单' : '接单' }}
-            </el-button>
-            <el-button size="small" type="warning" plain :disabled="!!row.completed" @click="complete(row)">
-              {{ row.completed ? '已完成' : '完成' }}
-            </el-button>
-            <el-button size="small" type="primary" plain @click="exportExcel(row)">导出</el-button>
-            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          <div class="cust-right">
+            <span v-if="g.pending > 0" class="cust-unsettled">{{ g.pending }} 张未完成</span>
+            <span class="form-tip">合计 ¥{{ money(g.total) }}</span>
           </div>
         </div>
-        <div v-if="!list.length" class="m-empty">还没有报价单</div>
-      </div>
+        <div v-show="isGroupOpen(g.key)" class="cust-body">
+      <div v-if="isMobile" class="m-list" v-loading="loading">
+            <div v-for="row in g.rows" :key="row.id" class="m-card">
+              <div class="m-card-head">
+                <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
+                <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
+                <el-tag v-else-if="row.completed" size="small" type="info" effect="plain">已完成</el-tag>
+                <el-tag v-else size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
+                  {{ row.quote_type || '客户报价' }}
+                </el-tag>
+              </div>
+              <div class="m-card-row"><span>编号</span><b>{{ row.quote_no }}</b></div>
+              <div class="m-card-row"><span>客户</span><b>{{ row.client || '—' }}</b></div>
+              <div class="m-card-row"><span>日期</span><b>{{ row.quote_date }}</b></div>
+              <div class="m-card-row"><span>金额</span><b class="money">¥ {{ money(row.total) }}</b></div>
+              <div class="m-card-row" v-if="row.material_cost > 0">
+                <span>材料预算</span><b class="money warn">¥ {{ money(row.material_cost) }}</b>
+              </div>
+              <div class="m-card-row" v-if="row.material_cost > 0">
+                <span>毛利</span><b class="money pos">¥ {{ money(row.total - row.material_cost) }}</b>
+              </div>
+              <div class="m-card-actions">
+                <el-button size="small" @click="openEdit(row)">编辑</el-button>
+                <el-button size="small" type="success" plain :disabled="!!row.accepted" @click="accept(row)">
+                  {{ row.accepted ? '已接单' : '接单' }}
+                </el-button>
+                <el-button size="small" type="warning" plain :disabled="!!row.completed" @click="complete(row)">
+                  {{ row.completed ? '已完成' : '完成' }}
+                </el-button>
+                <el-button size="small" type="primary" plain @click="exportExcel(row)">导出</el-button>
+                <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              </div>
+            </div>
+            <div v-if="!g.rows.length" class="m-empty">还没有报价单</div>
+          </div>
 
-      <el-table v-else :data="list" v-loading="loading" empty-text="还没有报价单">
-        <el-table-column prop="quote_no" label="报价编号" width="150" />
-        <el-table-column prop="project_name" label="项目名称" min-width="170" show-overflow-tooltip />
-        <el-table-column prop="client" label="客户" width="130" show-overflow-tooltip />
-        <el-table-column label="报价类型" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
-              {{ row.quote_type || '客户报价' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="quote_date" label="日期" width="110" />
-        <el-table-column label="材料预算" width="120" align="right">
-          <template #default="{ row }">
-            <span v-if="row.material_cost > 0" class="money warn">{{ money(row.material_cost) }}</span>
-            <span v-else class="form-tip">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="毛利" width="110" align="right">
-          <template #default="{ row }">
-            <span v-if="row.material_cost > 0" class="money pos">{{ money(row.total - row.material_cost) }}</span>
-            <span v-else class="form-tip">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="金额" width="130" align="right">
-          <template #default="{ row }"><span class="money">{{ money(row.total) }}</span></template>
-        </el-table-column>
-        <el-table-column label="接单" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
-            <span v-else class="muted">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="380" align="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link :type="row.accepted ? 'info' : 'success'" :disabled="!!row.accepted" @click="accept(row)">
-              {{ row.accepted ? '已接单' : '已接单' }}
-            </el-button>
-            <el-button link :type="row.completed ? 'info' : 'warning'" :disabled="!!row.completed" @click="complete(row)">
-              {{ row.completed ? '已完成' : '已完成' }}
-            </el-button>
-            <el-button link type="success" @click="exportExcel(row)">导出 Excel</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table v-else :data="g.rows" v-loading="loading" empty-text="还没有报价单">
+            <el-table-column prop="quote_no" label="报价编号" width="150" />
+            <el-table-column prop="project_name" label="项目名称" min-width="170" show-overflow-tooltip />
+            <el-table-column prop="client" label="客户" width="130" show-overflow-tooltip />
+            <el-table-column label="报价类型" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
+                  {{ row.quote_type || '客户报价' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="quote_date" label="日期" width="110" />
+            <el-table-column label="材料预算" width="120" align="right">
+              <template #default="{ row }">
+                <span v-if="row.material_cost > 0" class="money warn">{{ money(row.material_cost) }}</span>
+                <span v-else class="form-tip">—</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="毛利" width="110" align="right">
+              <template #default="{ row }">
+                <span v-if="row.material_cost > 0" class="money pos">{{ money(row.total - row.material_cost) }}</span>
+                <span v-else class="form-tip">—</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="金额" width="130" align="right">
+              <template #default="{ row }"><span class="money">{{ money(row.total) }}</span></template>
+            </el-table-column>
+            <el-table-column label="接单" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
+                <span v-else class="muted">—</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="380" align="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                <el-button link :type="row.accepted ? 'info' : 'success'" :disabled="!!row.accepted" @click="accept(row)">
+                  {{ row.accepted ? '已接单' : '已接单' }}
+                </el-button>
+                <el-button link :type="row.completed ? 'info' : 'warning'" :disabled="!!row.completed" @click="complete(row)">
+                  {{ row.completed ? '已完成' : '已完成' }}
+                </el-button>
+                <el-button link type="success" @click="exportExcel(row)">导出 Excel</el-button>
+                <el-button link type="danger" @click="remove(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+      <div v-if="!list.length" class="m-empty">还没有报价单</div>
     </div>
 
     <el-dialog v-model="acceptMatDialog" :title="'接单材料清单 · ' + acceptProject" width="680px" append-to-body>
@@ -390,6 +406,49 @@ interface ItemRow {
 }
 
 const list = ref<Quotation[]>([])
+// ---- 按客户折叠：未完成的排在前，已完成排后 ----
+const openGroups = ref<Record<string, boolean>>({})
+
+function toggleGroup(key: string) {
+  openGroups.value[key] = !isGroupOpen(key)
+}
+
+function isGroupOpen(key: string) {
+  const v = openGroups.value[key]
+  if (v !== undefined) return v
+  const g = groupedQuotes.value.find((x) => x.key === key)
+  return !!g && g.pending > 0
+}
+
+const groupedQuotes = computed(() => {
+  const map = new Map<string, Quotation[]>()
+  for (const r of list.value) {
+    const name = (r.client || '').trim() || '未指定客户'
+    if (!map.has(name)) map.set(name, [])
+    map.get(name)!.push(r)
+  }
+  const groups = [...map.entries()].map(([name, rows]) => {
+    const sorted = rows.slice().sort((a, b) => {
+      if (!!a.completed !== !!b.completed) return a.completed ? 1 : -1
+      return (b.quote_date || '').localeCompare(a.quote_date || '') || b.id - a.id
+    })
+    let pending = 0
+    let total = 0
+    for (const r of sorted) {
+      if (!r.completed) pending++
+      total += Number(r.total || 0)
+    }
+    return { key: name, name, rows: sorted, pending, total: Number(total.toFixed(2)) }
+  })
+  groups.sort((a, b) => {
+    if (a.pending > 0 !== b.pending > 0) return a.pending > 0 ? -1 : 1
+    if (a.name === '未指定客户') return 1
+    if (b.name === '未指定客户') return -1
+    return a.name.localeCompare(b.name)
+  })
+  return groups
+})
+
 const loading = ref(false)
 const saving = ref(false)
 const dialog = ref(false)
@@ -891,6 +950,78 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.cust-group {
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.cust-body {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.cust-group:last-child {
+  border-bottom: none;
+}
+
+.cust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cust-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cust-name {
+  font-size: 14px;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cust-caret {
+  transition: transform .2s;
+  color: #909399;
+}
+
+.cust-caret.open {
+  transform: rotate(90deg);
+}
+
+.cust-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 13px;
+}
+
+.cust-unsettled {
+  color: #e6a23c;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .cust-head {
+    padding: 10px 2px;
+  }
+  .cust-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 12px;
+  }
+}
+
 .detail-tools {
   display: flex;
   align-items: center;
