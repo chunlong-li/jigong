@@ -227,6 +227,9 @@ func (s *Server) createSettlement(w http.ResponseWriter, r *http.Request) {
 	if x.ProjectID > 0 {
 		pid = x.ProjectID
 	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		x.CustomerID = s.customerIDByName(x.Payee)
+	}
 	err = tx.QueryRow(`INSERT INTO settlements
 		(project_id, project_name, room, customer_id, contract_type, settle_no, settle_date, period_start, period_end,
 		 payee, title, work_amount, material_amount, deduction, payable, received, remark, created_at)
@@ -482,6 +485,9 @@ func (s *Server) updateSettlement(w http.ResponseWriter, r *http.Request) {
 	var pid any
 	if x.ProjectID > 0 {
 		pid = x.ProjectID
+	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		x.CustomerID = s.customerIDByName(x.Payee)
 	}
 	if _, err := tx.Exec(`UPDATE settlements SET
 			project_id=?, project_name=?, room=?, customer_id=?, contract_type=?, settle_no=?, settle_date=?,

@@ -294,3 +294,16 @@ func (s *Server) listCustomerPayments(w http.ResponseWriter, r *http.Request) {
 func money2(v float64) string {
 	return strconv.FormatFloat(round2(v), 'f', 2, 64)
 }
+
+// customerIDByName 按客户名查 ID（找不到返回 0）。
+func (s *Server) customerIDByName(name string) int64 {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return 0
+	}
+	var id int64
+	if err := s.db.QueryRow(`SELECT id FROM customers WHERE name = ? ORDER BY id LIMIT 1`, name).Scan(&id); err != nil {
+		return 0
+	}
+	return id
+}

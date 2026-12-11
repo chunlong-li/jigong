@@ -771,6 +771,20 @@ func migrateWorkers(d *sql.DB) error {
 		}
 	}
 
+	// 结算单/报价单只有收款方名、没绑客户：按名字回填 customer_id（保证客户页统计正确）
+	if _, err := d.Exec(`UPDATE settlements SET customer_id =
+		(SELECT c.id FROM customers c WHERE c.name = TRIM(settlements.payee) LIMIT 1)
+		WHERE COALESCE(customer_id, 0) = 0 AND TRIM(COALESCE(payee, '')) <> ''
+		  AND EXISTS (SELECT 1 FROM customers c WHERE c.name = TRIM(settlements.payee))`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`UPDATE quotations SET customer_id =
+		(SELECT c.id FROM customers c WHERE c.name = TRIM(quotations.client) LIMIT 1)
+		WHERE COALESCE(customer_id, 0) = 0 AND TRIM(COALESCE(client, '')) <> ''
+		  AND EXISTS (SELECT 1 FROM customers c WHERE c.name = TRIM(quotations.client))`); err != nil {
+		return err
+	}
+
 	// 删除误加的「材料预算」价目数据（该分类已废弃）
 	if _, err := d.Exec(`DELETE FROM price_items WHERE kind = 'budget'`); err != nil {
 		return err
