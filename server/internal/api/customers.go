@@ -295,7 +295,7 @@ func money2(v float64) string {
 	return strconv.FormatFloat(round2(v), 'f', 2, 64)
 }
 
-// ensureCustomerByName 按名字找客户，没有就新建一个（客户与收款方在界面上是同一个框）。
+// ensureCustomerByName 按名字找客户，没有就新建一个（结算单/报价单里填的客户名就是付款方）。
 func (s *Server) ensureCustomerByName(name string) int64 {
 	name = strings.TrimSpace(name)
 	if name == "" {

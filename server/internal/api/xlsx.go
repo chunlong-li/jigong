@@ -324,7 +324,7 @@ func buildSettlementXLSX(s Settlement) ([]byte, error) {
 	applyStyle(f, sheet, "A3", "H3", styleMeta)
 	_ = f.SetRowHeight(sheet, 3, 22)
 
-	_ = f.SetCellValue(sheet, "A4", "收款方："+dashIfEmpty(s.Payee))
+	_ = f.SetCellValue(sheet, "A4", "客户："+dashIfEmpty(s.Payee))
 	_ = f.MergeCell(sheet, "A4", "C4")
 	period := s.PeriodStart + " 至 " + s.PeriodEnd
 	if s.PeriodStart == "" && s.PeriodEnd == "" {

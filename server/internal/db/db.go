@@ -771,7 +771,7 @@ func migrateWorkers(d *sql.DB) error {
 		}
 	}
 
-	// 结算单/报价单只有收款方名、没绑客户：按名字回填 customer_id（保证客户页统计正确）
+	// 结算单/报价单只填了客户名、没绑客户档案：按名字回填 customer_id（保证客户页统计正确）
 	if _, err := d.Exec(`UPDATE settlements SET customer_id =
 		(SELECT c.id FROM customers c WHERE c.name = TRIM(settlements.payee) LIMIT 1)
 		WHERE COALESCE(customer_id, 0) = 0 AND TRIM(COALESCE(payee, '')) <> ''
