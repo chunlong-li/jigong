@@ -245,52 +245,75 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     const L = +p.L || 0
     const W = +p.W || 0
     const sp = (p.spec || '600x600').split('x').map((v) => Number(v) || 0)
-    const long = Math.max(sp[0], sp[1]) || 600
-    const short = Math.min(sp[0], sp[1]) || 300
-    const a = (p.dir === 'long' ? long : short) / 1000
-    const b = (p.dir === 'long' ? short : long) / 1000
-    const fit = (total: number, size: number) => {
-      if (!(total > 0)) return { k: 0, cut: false, w: 0 }
-      const cnt = Math.max(1, Math.ceil(total / size - 1e-9))
-      let r = total - (cnt - 1) * size
-      if (!(r > 0.0005)) r = size
-      return { k: cnt, cut: Math.abs(r - size) > 0.002, w: r }
+    const longMM = Math.max(sp[0], sp[1]) || 600 // 长边
+    const shortMM = Math.min(sp[0], sp[1]) || 300 // 短边
+    // a 沿 L 方向的板边长，b 沿 W 方向（"顺长边" = 长边顺着 L）
+    let a = (p.dir === 'long' ? longMM : shortMM) / 1000
+    let b = (p.dir === 'long' ? shortMM : longMM) / 1000
+    if (p.dir === 'cross') {
+      const t = a
+      a = b
+      b = t
     }
-    const cr = fit(W, b)
-    const cc = fit(L, a)
-    const rows = cr.k
-    const cols = cc.k
-    const full = Math.max(0, rows - (cr.cut ? 1 : 0)) * Math.max(0, cols - (cc.cut ? 1 : 0))
-    const edgeRow = cr.cut ? cols : 0
-    const edgeCol = cc.cut ? rows - (cr.cut ? 1 : 0) : 0
-    // 补边板：一块板能否对开两张
-    const perBoard = (w: number, h: number) => {
-      const L1 = Math.max(w, h)
-      const S1 = Math.min(w, h)
-      if (L1 <= long / 2 + 0.5 && S1 <= short + 0.5) return 2
-      if (L1 <= long + 0.5 && S1 <= short / 2 + 0.5) return 2
-      return 1
+    const boardL = longMM / 1000
+    const boardS = shortMM / 1000
+
+    // 整片：两个方向都铺满
+    const nCols = Math.floor(L / a + 1e-9) // 沿 L 的整片数
+    const nRows = Math.floor(W / b + 1e-9) // 沿 W 的整片数
+    const remL = Math.max(0, L - nCols * a) // 沿 L 的剩余（不足一片）
+    const remW = Math.max(0, W - nRows * b) // 沿 W 的剩余
+    const full = nCols * nRows
+
+    // 一块整板能开出几张"补边片"
+    const perBoardFor = (pieceL: number, pieceW: number) => {
+      // 板子可以横着或竖着放
+      const fitCount = (bl: number, bs: number) =>
+        Math.floor(bl / pieceL + 1e-9) * Math.floor(bs / pieceW + 1e-9)
+      return Math.max(1, fitCount(boardL, boardS), fitCount(boardS, boardL))
     }
-    const edgePieces = edgeRow + edgeCol
-    let edgeBoards = 0
-    if (edgePieces > 0) {
-      const w = cr.cut ? cr.w * 1000 : 0
-      const h = cc.cut ? cc.w * 1000 : 0
-      const per = perBoard(w || cc.w * 1000, h || cr.w * 1000)
-      edgeBoards = Math.ceil(edgePieces / per)
+
+    // 沿 L 方向的补边：每行一片（长 re mL × 宽 b），共 nRows 片
+    let edgeColBoards = 0
+    if (remL > 1e-6 && nRows > 0) {
+      const per = perBoardFor(remL, Math.min(b, boardS))
+      edgeColBoards = Math.ceil(nRows / per)
     }
-    const boards = full + edgeBoards
+    // 沿 W 方向的补边：每列一片（宽 remW × 长 a），共 nCols 片
+    let edgeRowBoards = 0
+    if (remW > 1e-6 && nCols > 0) {
+      const per = perBoardFor(remW, Math.min(a, boardL))
+      edgeRowBoards = Math.ceil(nCols / per)
+    }
+    // 角落那一小块：两个方向都有余量时需要，尽量从补边余料里出
+    let cornerBoards = 0
+    if (remL > 1e-6 && remW > 1e-6) {
+      const per = perBoardFor(remL, remW)
+      cornerBoards = 1
+      // 若补边板有剩余格位，角料能塞进去就不额外加
+      const colLeft = edgeColBoards * perBoardFor(remL, Math.min(b, boardS)) - nRows
+      const rowLeft = edgeRowBoards * perBoardFor(remW, Math.min(a, boardL)) - nCols
+      if (colLeft > 0 || rowLeft > 0) cornerBoards = 0
+      void per
+    }
+
+    const boards = full + edgeColBoards + edgeRowBoards + cornerBoards
     const area = L * W
-    // 边角（收边条）按周长算
     const perim = round(2 * (L + W) * k, 2)
     const mats = [
       { name: `铝扣板 ${p.spec}`, qty: boards, unit: '张' },
-      { name: '三角龙骨', qty: round((rows + 1) * L, 2), unit: 'm' },
-      { name: '主龙骨', qty: round((cols + 1) * W, 2), unit: 'm' },
-      { name: '吊杆', qty: rows * Math.max(1, Math.round(cols / 2)), unit: '个' },
+      { name: '三角龙骨', qty: round((nRows + 1) * L, 2), unit: 'm' },
+      { name: '主龙骨', qty: round((nCols + 1) * W, 2), unit: 'm' },
+      { name: '吊杆', qty: nRows * Math.max(1, Math.round(nCols / 2)), unit: '个' },
       { name: '收边条', qty: perim, unit: 'm' },
     ]
-    return { qty: round(area), unit: '㎡', mats, note: `${L}×${W}·${p.spec}·整板${full}+补边${edgeBoards}` }
+    const edgeNote = `整板${full}+补边${edgeColBoards + edgeRowBoards + cornerBoards}`
+    return {
+      qty: round(area),
+      unit: '㎡',
+      mats,
+      note: `${L}×${W}·${p.spec}·${edgeNote}`,
+    }
   }
 
   if (kind === 'perimeter') {

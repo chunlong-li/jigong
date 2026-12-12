@@ -543,10 +543,12 @@ function onSizeApply(r: SizeCalcApply) {
   sizeParams.value = JSON.stringify(r.params)
   sizeMats.value = r.mats
   sizeNote.value = r.note
-  // 回填尺寸与单位，方便看
+  // 回填尺寸、单位与数量（面积/根数）
   if (!draft.size && r.params.L > 0) {
     draft.size = r.params.W > 0 ? `${r.params.L}*${r.params.W}` : String(r.params.L)
   }
+  if (r.qty > 0) draft.quantity = r.qty
+  if (r.unit) draft.unit = r.unit
   ElMessage.success(`已按尺寸算料：${r.mats.length} 种材料`)
 }
 

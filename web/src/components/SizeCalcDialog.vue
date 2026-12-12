@@ -133,6 +133,8 @@ export interface SizeCalcApply {
   params: CalcParams
   mats: { name: string; unit: string; qty: number }[]
   note: string
+  qty: number
+  unit: string
 }
 
 const props = defineProps<{
@@ -183,6 +185,8 @@ function apply() {
     params: { ...p },
     mats: result.value.mats.map((m) => ({ name: m.name, unit: m.unit, qty: m.qty })),
     note: result.value.note,
+    qty: result.value.qty,
+    unit: result.value.unit,
   })
   emit('update:modelValue', false)
 }
