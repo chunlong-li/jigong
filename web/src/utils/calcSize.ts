@@ -272,11 +272,14 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     }
     const boards = full + edgeBoards
     const area = L * W
+    // 边角（收边条）按周长算
+    const perim = round(2 * (L + W) * k, 2)
     const mats = [
       { name: `铝扣板 ${p.spec}`, qty: boards, unit: '张' },
       { name: '三角龙骨', qty: round((rows + 1) * L, 2), unit: 'm' },
       { name: '主龙骨', qty: round((cols + 1) * W, 2), unit: 'm' },
       { name: '吊杆', qty: rows * Math.max(1, Math.round(cols / 2)), unit: '个' },
+      { name: '收边条', qty: perim, unit: 'm' },
     ]
     return { qty: round(area), unit: '㎡', mats, note: `${L}×${W}·${p.spec}·整板${full}+补边${edgeBoards}` }
   }
