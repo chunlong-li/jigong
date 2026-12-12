@@ -168,7 +168,8 @@
       </el-table>
       <div style="margin-top: 12px">
         <el-button type="primary" :disabled="!(result.qty > 0)" @click="saveEntry">录入保存</el-button>
-        <span class="form-tip" style="margin-left: 10px">录入后可累加，最后一次性算总材料</span>
+        <el-button :disabled="!(result.qty > 0)" @click="saveAsRule">存为规则</el-button>
+        <span class="form-tip" style="margin-left: 10px">录入后可累加；存为规则后可在「尺寸算料规则」里一键套用</span>
       </div>
     </div>
 
