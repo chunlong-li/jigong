@@ -395,6 +395,16 @@ func Migrate(d *sql.DB) error {
 	if err != nil {
 		return err
 	}
+	if !qiCols["size_rule_id"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN size_rule_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	if !qiCols["size_mats"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN size_mats TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	if !qiCols["calc_rule_id"] {
 		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN calc_rule_id INTEGER NOT NULL DEFAULT 0`); err != nil {
 			return err

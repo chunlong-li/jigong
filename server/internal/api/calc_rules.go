@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"encoding/json"
 	"math"
 	"net/http"
 	"strings"
@@ -393,6 +394,29 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		rows.Close()
 	}
 
+	// 尺寸规则算好的材料（前端按行尺寸算好存成 JSON），这里一并累加
+	type storedMat struct {
+		Name  string  `json:"name"`
+		Unit  string  `json:"unit"`
+		Qty   float64 `json:"qty"`
+		Price float64 `json:"price"`
+	}
+	sizeRows, errSize := s.db.Query(`SELECT size_mats FROM quotation_items
+		WHERE quotation_id = ? AND size_rule_id > 0 AND size_mats <> ''`, q.ID)
+	sizeMats := make([]storedMat, 0, 32)
+	if errSize == nil {
+		for sizeRows.Next() {
+			var raw string
+			if err := sizeRows.Scan(&raw); err == nil && raw != "" {
+				var arr []storedMat
+				if json.Unmarshal([]byte(raw), &arr) == nil {
+					sizeMats = append(sizeMats, arr...)
+				}
+			}
+		}
+		sizeRows.Close()
+	}
+
 	// 再读完材料行，最后计算
 	raw := make([]ruleRow, 0, 64)
 	rows, err := s.db.Query(`
@@ -488,6 +512,17 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 			}
 		} else {
 			sum[r.Name] = &acc{Qty: v, Unit: unit}
+		}
+	}
+
+	for _, m := range sizeMats {
+		if m.Name == "" || m.Qty <= 0 {
+			continue
+		}
+		if a, ok := sum[m.Name]; ok {
+			a.Qty += m.Qty
+		} else {
+			sum[m.Name] = &acc{Qty: m.Qty, Unit: m.Unit}
 		}
 	}
 

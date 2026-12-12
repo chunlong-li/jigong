@@ -101,6 +101,8 @@ type QuotationItem struct {
 	Unit       string  `json:"unit"`
 	PriceMode  string  `json:"price_mode"`
 	CalcRuleID int64   `json:"calc_rule_id"`
+	SizeRuleID int64   `json:"size_rule_id"`
+	SizeMats   string  `json:"size_mats"`
 	Quantity   float64 `json:"quantity"`
 	UnitPrice  float64 `json:"unit_price"`
 	Amount     float64 `json:"amount"`

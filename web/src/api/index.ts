@@ -228,6 +228,8 @@ export interface QuotationItem {
   unit: string
   price_mode?: string
   calc_rule_id?: number
+  size_rule_id?: number
+  size_mats?: string
   quantity: number
   unit_price: number
   amount: number
@@ -266,6 +268,8 @@ export interface SettlementItem {
   unit: string
   price_mode?: string
   calc_rule_id?: number
+  size_rule_id?: number
+  size_mats?: string
   quantity: number
   unit_price: number
   amount: number

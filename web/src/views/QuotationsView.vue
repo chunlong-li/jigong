@@ -167,7 +167,7 @@
       :material-prices="materialPrices"
       :labor-prices="laborPrices"
       :projects="projects"
-      :calc-rules="calcRules"
+      :calc-rules="ruleOptions"
       :worker-rate="(w: any) => (form.quote_type === '同行报价' ? w.internal_rate : w.external_rate)"
       @add="onPicked"
       @manual="addItem"
@@ -391,6 +391,7 @@ import { api, type CalcRule, type Customer, type PriceItem, type Quotation } fro
 import { money, today } from '../utils/format'
 import PricePicker, { type PickedRow } from '../components/PricePicker.vue'
 import { useIsMobile } from '../composables/useIsMobile'
+import { DEFAULT_PARAMS, computeCalc, type CalcKind, type CalcParams } from '../utils/calcSize'
 
 const isMobile = useIsMobile()
 
@@ -401,6 +402,8 @@ interface ItemRow {
   unit: string
   mode: string
   calc_rule_id: number
+  size_rule_id: number
+  size_mats: string
   quantity: number
   unit_price: number
   path: string[]
@@ -514,6 +517,79 @@ async function openMaterials() {
 
 const projects = ref<{ id: number; name: string }[]>([])
 const calcRules = ref<CalcRule[]>([])
+const sizeRules = ref<SizeRule[]>([])
+
+// 规则下拉：旧规则（系数）+ 新规则（按尺寸）
+const ruleOptions = computed(() => {
+  const out: { id: number; name: string; builtin: boolean; kind: 'calc' | 'size'; sizeKind?: string; params?: string }[] = []
+  for (const r of calcRules.value) out.push({ id: r.id, name: r.name, builtin: r.builtin, kind: 'calc' })
+  for (const r of sizeRules.value) out.push({ id: r.id + 100000, name: `尺寸：${r.name}`, builtin: false, kind: 'size', sizeKind: r.kind, params: r.params })
+  return out
+})
+
+/** 按报价单这一行的尺寸算出材料（尺寸规则用） */
+function matsForSizeRule(row: ItemRow, params: string, sizeKind: string) {
+  let base: Record<string, unknown> = {}
+  try {
+    base = JSON.parse(params || '{}')
+  } catch {
+    base = {}
+  }
+  const p = { ...DEFAULT_PARAMS, ...(base as object) } as CalcParams
+  // 行里填了尺寸就优先用（5*6 / 5+6）
+  const dims = parseDims(row.spec)
+  if (dims.L > 0) p.L = dims.L
+  if (dims.W > 0) p.W = dims.W
+  if (!dims.L && !dims.W && row.quantity > 0) {
+    // 只有面积：按规则里的长宽等比放大/缩小，使面积与行数量一致
+    const baseArea = (p.L || 0) * (p.W || 0)
+    if (baseArea > 0 && p.W > 0) {
+      const f = Math.sqrt(row.quantity / baseArea)
+      p.L = Number((p.L * f).toFixed(2))
+      p.W = Number((p.W * f).toFixed(2))
+    } else if (p.W <= 0) {
+      p.L = row.quantity
+    }
+  }
+  const res = computeCalc(sizeKind as CalcKind, p)
+  return res.mats.map((m) => ({ name: m.name, unit: m.unit, qty: m.qty, price: 0 }))
+}
+
+const SIZE_RULE_OFFSET = 100000
+
+function splitRule(v: number) {
+  const id = Number(v || 0)
+  if (id >= SIZE_RULE_OFFSET) return { calc: 0, size: id - SIZE_RULE_OFFSET }
+  return { calc: id, size: 0 }
+}
+
+/** 保存前：拆规则 id，并按尺寸规则算出材料存进 size_mats */
+function prepareItems() {
+  for (const it of form.items) {
+    const { calc, size } = splitRule(it.calc_rule_id)
+    it.calc_rule_id = calc
+    it.size_rule_id = size
+    if (size > 0) {
+      const rule = sizeRules.value.find((r) => r.id === size)
+      if (rule) {
+        try {
+          it.size_mats = JSON.stringify(matsForSizeRule(it, rule.params, rule.kind))
+        } catch {
+          it.size_mats = ''
+        }
+      }
+    } else {
+      it.size_mats = ''
+    }
+  }
+}
+
+function parseDims(spec: string) {
+  const s2 = (spec || '').replace(/\s/g, '')
+  const m = s2.match(/(\d+(?:\.\d+)?)[*x×+]?(\d+(?:\.\d+)?)?/)
+  if (!m) return { L: 0, W: 0 }
+  return { L: Number(m[1]) || 0, W: Number(m[2]) || 0 }
+}
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
@@ -691,12 +767,13 @@ function onContractTypeChange() {
 
 async function loadPrices() {
   try {
-    ;[materialPrices.value, laborPrices.value, projects.value, workers.value, calcRules.value] = await Promise.all([
+    ;[materialPrices.value, laborPrices.value, projects.value, workers.value, calcRules.value, sizeRules.value] = await Promise.all([
       api.priceItems('material'),
       api.priceItems('labor'),
       api.projects(),
       api.workers(),
       api.calcRules(),
+      api.sizeRules(),
     ])
   } catch {
     /* ignore */
@@ -756,11 +833,15 @@ async function openEdit(row: Quotation) {
         unit: it.unit,
         price_mode: it.mode || '',
         calc_rule_id: it.calc_rule_id || 0,
+        size_rule_id: it.size_rule_id || 0,
+        size_mats: it.size_mats || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
         path: pathOf(it.name, it.price_mode),
         mode: it.price_mode || (it.name.includes('/') ? 'material' : ''),
         calc_rule_id: it.calc_rule_id || 0,
+        size_rule_id: it.size_rule_id || 0,
+        size_mats: it.size_mats || '',
       })),
     })
     customerPick.value = full.client || ''
@@ -803,6 +884,8 @@ function onPicked(row: PickedRow) {
     unit: row.unit,
     mode: row.mode,
     calc_rule_id: row.calc_rule_id || 0,
+    size_rule_id: row.size_rule_id || 0,
+    size_mats: row.size_mats || '',
     path: row.path,
     quantity: row.quantity,
     unit_price: row.unit_price,
@@ -829,6 +912,7 @@ async function save() {
   }
   saving.value = true
   try {
+    prepareItems()
     const payload = {
       ...form,
       project_id: 0,
@@ -842,6 +926,8 @@ async function save() {
         unit: it.unit,
         price_mode: it.mode || '',
         calc_rule_id: it.calc_rule_id || 0,
+        size_rule_id: it.size_rule_id || 0,
+        size_mats: it.size_mats || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
         amount: Number((Number(it.quantity || 0) * Number(it.unit_price || 0)).toFixed(2)),
