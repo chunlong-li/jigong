@@ -253,13 +253,13 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     const sp = (p.spec || '600x600').split('x').map((v) => Number(v) || 0)
     const longMM = Math.max(sp[0], sp[1]) || 600
     const shortMM = Math.min(sp[0], sp[1]) || 300
-    let a = (p.dir === 'long' ? longMM : shortMM) / 1000 // 沿 L
-    let b = (p.dir === 'long' ? shortMM : longMM) / 1000 // 沿 W
+    const a = (p.dir === 'long' ? longMM : shortMM) / 1000 // 沿 L
+    const b = (p.dir === 'long' ? shortMM : longMM) / 1000 // 沿 W
     const boardL = longMM / 1000
     const boardS = shortMM / 1000
     const stock = Math.max(0.5, +p.stock || 3)
 
-    // ---- 扣板片数（整片 + 补边）----
+    // ---- 扣板：整片 + 补边 ----
     const nCols = Math.floor(L / a + 1e-9)
     const nRows = Math.floor(W / b + 1e-9)
     const remL = Math.max(0, L - nCols * a)
@@ -281,21 +281,29 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     }
     const boards = full + edgeColBoards + edgeRowBoards + cornerBoards
 
-    // ---- 三角龙骨：顺着 L 方向，间距 cs3，条数 = ceil(W / cs3) ----
-    const cs3 = Math.max(0.05, +p.cs3 || 0.3)
-    const triPieces = W > 0 ? Math.max(1, Math.ceil(W / cs3 - 1e-9)) : 0
-    const perBarTri = Math.max(1, Math.floor(stock / Math.max(L, 1e-6) + 1e-9))
-    const triBars = Math.ceil(triPieces / perBarTri)
+    // ---- 三角龙骨：沿 W 方向铺（每块板的位置一条），间距 = 板长边 ----
+    // 条数 = ceil(L / 板长边)；每条长度 = W；一根 3m 只能出 1 条时，最后一条用余料接长
+    const triCount = L > 0 ? Math.max(1, Math.ceil(L / boardL - 1e-9)) : 0
+    const triLen = W
+    const triPerBar = Math.max(1, Math.floor(stock / Math.max(triLen, 1e-6) + 1e-9))
+    let triBars = triCount > 0 ? Math.ceil(triCount / triPerBar) : 0
+    let triSpliced = 0
+    if (triPerBar === 1 && triCount > 1) {
+      // 剩余料可以接出最后一条，省一根整料
+      triBars = triCount - 1
+      triSpliced = 1
+    }
 
-    // ---- 主龙骨：垂直三角龙骨，跨 L 方向布置，间距 ms3，条数 = ceil(W / ms3) ----
+    // ---- 主龙骨：垂直三角龙骨，跨 L 方向，间距 ms3（默认 1 米）----
     const ms3 = Math.max(0.2, +p.ms3 || 1)
-    const mainPieces = W > 0 ? Math.max(1, Math.ceil(W / ms3 - 1e-9)) : 0
-    const perBarMain = Math.max(1, Math.floor(stock / Math.max(L, 1e-6) + 1e-9))
-    const mainBars = Math.ceil(mainPieces / perBarMain)
+    const mainCount = W > 0 ? Math.max(1, Math.ceil(W / ms3 - 1e-9)) : 0
+    const mainLen = L
+    const mainPerBar = Math.max(1, Math.floor(stock / Math.max(mainLen, 1e-6) + 1e-9))
+    const mainBars = mainCount > 0 ? Math.ceil(mainCount / mainPerBar) : 0
 
-    // ---- 吊杆：每根主龙骨 2 个挂点，每挂点 hangerLen 米，按 3 米/根 ----
+    // ---- 吊杆：每根主龙骨 2 个吊点，每点 hangerLen 米，按 3 米/根 ----
     const hangerLen = Math.max(0.2, +p.hangerLen || 1)
-    const hangerPoints = mainPieces * 2
+    const hangerPoints = mainCount * 2
     const hangerBars = Math.ceil((hangerPoints * hangerLen) / stock - 1e-9)
 
     const perim = round(2 * (L + W) * k, 2)
@@ -306,7 +314,10 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       { name: '吊杆', qty: hangerBars, unit: '根' },
       { name: '收边条', qty: perim, unit: 'm' },
     ]
-    const note = `${L}×${W}·${p.spec}·整板${full}+补边${boards - full}｜三角龙骨${triPieces}条÷${perBarTri}段/根=${triBars}根｜主龙骨${mainPieces}条÷${perBarMain}段/根=${mainBars}根｜吊杆${hangerPoints}点×${hangerLen}m÷${stock}m=${hangerBars}根`
+    const triNote = triSpliced
+      ? `三角龙骨${triCount}条(含1条接长)→${triBars}根整料`
+      : `三角龙骨${triCount}条→${triBars}根`
+    const note = `${L}×${W}·${p.spec}·整板${full}+补边${boards - full}｜${triNote}｜主龙骨${mainCount}条×${mainLen}m→${mainBars}根｜吊杆${hangerPoints}点×${hangerLen}m→${hangerBars}根`
     return { qty: round(L * W), unit: '㎡', mats, note }
   }
 
