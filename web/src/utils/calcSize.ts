@@ -26,6 +26,15 @@ export const DEFAULT_SPEC: CalcSpec = {
 
 const round = (v: number, p = 2) => Number(v.toFixed(p))
 
+// 常见条材的每件长度（米）：收边条/角条 3m，木龙骨 4m，其它龙骨 3m
+export function defaultPieceLen(name: string): number {
+  const n = name.replace(/\s+/g, '')
+  if (/收边|边角|角条|线条|踢脚/.test(n)) return 3
+  if (/木龙骨/.test(n)) return 4
+  if (/龙骨/.test(n)) return 3
+  return 0
+}
+
 // 按板子大小排满：整片算整片，余量 ≤0.5 片算 0.5，>0.5 片算 1 片
 function pieceCount(len: number, size: number): number {
   if (!(len > 0) || !(size > 0)) return 0
@@ -351,9 +360,14 @@ export function computeCalc(kind: CalcKind, p: CalcParams, spec: CalcSpec = DEFA
   const r = computeCore(kind, p, sheetArea)
   r.mats = r.mats.map((m) => {
     if (m.unit !== 'm') return m
-    const len = spec.pieceLen(m.name)
+    const len = spec.pieceLen(m.name) || defaultPieceLen(m.name)
     if (!(len > 0)) return m
-    return { name: m.name, qty: Math.ceil(m.qty / len), unit: '根' }
+    const isTrim = /收边|边角|角条|线条|踢脚/.test(m.name)
+    return {
+      name: m.name,
+      qty: Math.ceil(m.qty / len - 1e-9),
+      unit: isTrim ? '条' : '根',
+    }
   })
   return r
 }
