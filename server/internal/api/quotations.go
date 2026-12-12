@@ -129,6 +129,9 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
+		x.CustomerID = s.ensureCustomerByName(x.Client)
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		fail(w, 500, err.Error())
@@ -163,9 +166,6 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(); err != nil {
 		fail(w, 500, err.Error())
 		return
-	}
-	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
-		x.CustomerID = s.ensureCustomerByName(x.Client)
 	}
 	x.CreatedAt = t
 	if x.ProjectID > 0 {
@@ -222,6 +222,9 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 	if msg := s.recalcQuotation(&x); msg != "" {
 		fail(w, 400, msg)
 		return
+	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
+		x.CustomerID = s.ensureCustomerByName(x.Client)
 	}
 	tx, err := s.db.Begin()
 	if err != nil {

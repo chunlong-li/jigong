@@ -500,6 +500,14 @@ const calcRules = ref<CalcRule[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerOptions = ref<Customer[]>([])
 const customerPick = ref('')
+
+// 选客户（或手输名字）：同步到 client 与 customer_id
+function onCustomerChange(v: string) {
+  const name = (v || '').trim()
+  form.client = name
+  const hit = customerOptions.value.find((c) => c.name === name)
+  form.customer_id = hit ? hit.id : 0
+}
 const materialPrices = ref<PriceItem[]>([])
 const laborPrices = ref<PriceItem[]>([])
 
