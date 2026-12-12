@@ -283,6 +283,18 @@ watch(
       projectWorkers.value = []
       kw.value = ''
       catFilter.value = ''
+      // 清空上一次的明细草稿，避免房间/备注串到下一行
+      Object.assign(draft, {
+        name: '',
+        room: '',
+        size: '',
+        unit: '',
+        quantity: 1,
+        unit_price: 0,
+        mode: '',
+        path: [],
+        calc_rule_id: 0,
+      })
     }
   },
 )
@@ -343,6 +355,7 @@ function pick(it: Item, mode: 'all' | 'only' | 'material', price: number) {
   draft.name = `${it.category || '未分类'}/${it.name}`
   draft.mode = mode
   draft.unit = it.unit
+  draft.room = ''
   draft.size = ''
   draft.quantity = 1
   draft.unit_price = price
