@@ -400,6 +400,16 @@ func Migrate(d *sql.DB) error {
 			return err
 		}
 	}
+	if !qiCols["size_kind"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN size_kind TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	if !qiCols["size_params"] {
+		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN size_params TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	if !qiCols["size_mats"] {
 		if _, err := d.Exec(`ALTER TABLE quotation_items ADD COLUMN size_mats TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err

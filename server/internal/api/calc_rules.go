@@ -402,7 +402,7 @@ func (s *Server) computeQuotationMaterials(q Quotation) []map[string]any {
 		Price float64 `json:"price"`
 	}
 	sizeRows, errSize := s.db.Query(`SELECT size_mats FROM quotation_items
-		WHERE quotation_id = ? AND size_rule_id > 0 AND size_mats <> ''`, q.ID)
+		WHERE quotation_id = ? AND size_mats <> ''`, q.ID)
 	sizeMats := make([]storedMat, 0, 32)
 	if errSize == nil {
 		for sizeRows.Next() {

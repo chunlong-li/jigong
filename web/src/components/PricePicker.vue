@@ -150,9 +150,15 @@
           <el-input v-model="draft.room" placeholder="如：客厅 / 张三（可不填）" />
         </el-form-item>
         <el-form-item label="算料规则" v-if="calcRules && calcRules.length">
-          <el-select v-model="ruleKey" clearable filterable placeholder="选择算料规则（接单时自动算材料，可不选）" style="width: 100%">
+          <el-select v-model="ruleKey" clearable filterable placeholder="选择算料规则（系数型，可不选）" style="width: 100%">
             <el-option v-for="cr in calcRules" :key="cr.id" :label="cr.name" :value="cr.id" />
           </el-select>
+        </el-form-item>
+        <el-form-item label="按尺寸算料">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <el-button size="small" @click="sizeDialog = true">填尺寸/参数算料</el-button>
+            <span class="form-tip" style="margin: 0" v-if="sizeMats.length">{{ sizeMats.length }} 种材料</span>
+          </div>
         </el-form-item>
         <el-form-item :label="isSizeRule ? '尺寸（必填）' : '尺寸'">
           <el-input
@@ -198,6 +204,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import SizeCalcDialog, { type SizeCalcApply } from './SizeCalcDialog.vue'
 import { money } from '../utils/format'
 import { api, type PriceItem } from '../api'
 
@@ -212,6 +219,9 @@ export interface PickedRow {
   path: string[]
   calc_rule_id: number
   size_rule_id: number
+  size_kind: string
+  size_params: string
+  size_mats_json: string
 }
 
 const props = defineProps<{
@@ -260,7 +270,19 @@ const kw = ref('')
 const catFilter = ref('')
 
 const ruleKey = ref<number | undefined>(undefined)
-const isSizeRule = computed(() => Number(ruleKey.value || 0) >= 100000)
+const sizeDialog = ref(false)
+const sizeMats = ref<{ name: string; unit: string; qty: number }[]>([])
+const sizeKind = ref('')
+const sizeParams = ref('')
+const sizeNote = ref('')
+const draftSizeL = computed(() => dimOf(draft.size).L)
+const draftSizeW = computed(() => dimOf(draft.size).W)
+
+function dimOf(spec: string) {
+  const m = (spec || '').replace(/\s/g, '').match(/(\d+(?:\.\d+)?)[*x×+]?(\d+(?:\.\d+)?)?/)
+  if (!m) return { L: 0, W: 0 }
+  return { L: Number(m[1]) || 0, W: Number(m[2]) || 0 }
+}
 const draft = reactive<PickedRow>({
   name: '',
   room: '',
@@ -272,6 +294,9 @@ const draft = reactive<PickedRow>({
   path: [],
   calc_rule_id: 0,
   size_rule_id: 0,
+  size_kind: '',
+  size_params: '',
+  size_mats_json: '',
 })
 
 watch(
@@ -303,8 +328,15 @@ watch(
         path: [],
         calc_rule_id: 0,
         size_rule_id: 0,
+        size_kind: '',
+        size_params: '',
+        size_mats_json: '',
       })
       ruleKey.value = undefined
+      sizeMats.value = []
+      sizeKind.value = ''
+      sizeParams.value = ''
+      sizeNote.value = ''
     }
   },
 )
@@ -497,10 +529,25 @@ function manual() {
   close()
 }
 
+function onSizeApply(r: SizeCalcApply) {
+  sizeKind.value = r.kind
+  sizeParams.value = JSON.stringify(r.params)
+  sizeMats.value = r.mats
+  sizeNote.value = r.note
+  // 回填尺寸与单位，方便看
+  if (!draft.size && r.params.L > 0) {
+    draft.size = r.params.W > 0 ? `${r.params.L}*${r.params.W}` : String(r.params.L)
+  }
+  ElMessage.success(`已按尺寸算料：${r.mats.length} 种材料`)
+}
+
 function confirm() {
   draft.calc_rule_id = ruleKey.value ?? 0
-  if (draft.calc_rule_id >= 100000 && !(draft.size || '').trim()) {
-    ElMessage.warning('选了尺寸规则，必须填写尺寸（如 3.2*2.8）')
+  draft.size_kind = sizeKind.value
+  draft.size_params = sizeParams.value
+  draft.size_mats_json = sizeMats.value.length ? JSON.stringify(sizeMats.value) : ''
+  if (sizeMats.value.length && !(draft.size || '').trim()) {
+    ElMessage.warning('做按尺寸算料的明细，必须填写尺寸（如 3.2*2.8）')
     return
   }
   if (!draft.name) {

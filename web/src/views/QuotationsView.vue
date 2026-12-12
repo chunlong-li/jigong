@@ -403,6 +403,8 @@ interface ItemRow {
   mode: string
   calc_rule_id: number
   size_rule_id: number
+  size_kind: string
+  size_params: string
   size_mats: string
   quantity: number
   unit_price: number
@@ -552,13 +554,20 @@ function splitRule(v: number) {
   return { calc: id, size: 0 }
 }
 
-/** 保存前：拆规则 id，并按尺寸规则算出材料存进 size_mats */
+/** 保存前：拆规则 id；有尺寸算料的行，按当前尺寸重算材料 */
 function prepareItems() {
   for (const it of form.items) {
     const { calc, size } = splitRule(it.calc_rule_id)
     it.calc_rule_id = calc
     it.size_rule_id = size
-    if (size > 0) {
+    if (it.size_kind && it.size_params) {
+      try {
+        const mats = matsForSizeRule(it, it.size_params, it.size_kind)
+        it.size_mats = JSON.stringify(mats)
+      } catch {
+        it.size_mats = it.size_mats || ''
+      }
+    } else if (size > 0) {
       const rule = sizeRules.value.find((r) => r.id === size)
       if (rule) {
         try {
@@ -823,6 +832,8 @@ async function openEdit(row: Quotation) {
         price_mode: it.mode || '',
         calc_rule_id: it.calc_rule_id || 0,
         size_rule_id: it.size_rule_id || 0,
+        size_kind: it.size_kind || '',
+        size_params: it.size_params || '',
         size_mats: it.size_mats || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
@@ -830,6 +841,8 @@ async function openEdit(row: Quotation) {
         mode: it.price_mode || (it.name.includes('/') ? 'material' : ''),
         calc_rule_id: it.calc_rule_id || 0,
         size_rule_id: it.size_rule_id || 0,
+        size_kind: it.size_kind || '',
+        size_params: it.size_params || '',
         size_mats: it.size_mats || '',
       })),
     })
@@ -874,7 +887,9 @@ function onPicked(row: PickedRow) {
     mode: row.mode,
     calc_rule_id: row.calc_rule_id || 0,
     size_rule_id: row.size_rule_id || 0,
-    size_mats: row.size_mats || '',
+    size_kind: row.size_kind || '',
+    size_params: row.size_params || '',
+    size_mats: row.size_mats_json || row.size_mats || '',
     path: row.path,
     quantity: row.quantity,
     unit_price: row.unit_price,
@@ -899,13 +914,13 @@ async function save() {
     ElMessage.warning('请至少选择一条报价明细')
     return
   }
-  // 选了「尺寸算料规则」的明细，必须填尺寸
+  // 做了「按尺寸算料」的明细，必须填尺寸
   for (const it of items) {
     const { size } = splitRule(it.calc_rule_id)
-    if (size > 0) {
+    if ((it.size_kind && it.size_params) || size > 0) {
       const dims = parseDims(it.spec)
       if (!(dims.L > 0)) {
-        ElMessage.warning(`「${it.name}」选了尺寸规则，必须填写尺寸（如 3.2*2.8）`)
+        ElMessage.warning(`「${it.name}」按尺寸算过料，必须填写尺寸（如 3.2*2.8）`)
         return
       }
     }
@@ -927,6 +942,8 @@ async function save() {
         price_mode: it.mode || '',
         calc_rule_id: it.calc_rule_id || 0,
         size_rule_id: it.size_rule_id || 0,
+        size_kind: it.size_kind || '',
+        size_params: it.size_params || '',
         size_mats: it.size_mats || '',
         quantity: it.quantity,
         unit_price: it.unit_price,
