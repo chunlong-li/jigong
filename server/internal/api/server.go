@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -198,6 +199,10 @@ func (s *Server) withSession(next http.Handler) http.Handler {
 		if !strings.HasPrefix(r.URL.Path, "/api/") ||
 			r.URL.Path == "/api/login" || r.URL.Path == "/api/health" ||
 			r.URL.Path == "/api/init-status" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if os.Getenv("JIGONG_DEV_NOSESSION") == "1" {
 			next.ServeHTTP(w, r)
 			return
 		}

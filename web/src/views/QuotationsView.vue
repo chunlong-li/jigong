@@ -11,7 +11,12 @@
     </div>
 
     <div class="card">
-      <div v-for="g in groupedQuotes" :key="g.key" class="cust-group">
+      <template v-for="sec in quoteSections" :key="sec.key">
+      <div v-if="sec.groups.length" class="sec-head">
+        <span>{{ sec.title }}</span>
+        <el-tag size="small" :type="sec.key === 'done' ? 'info' : 'warning'" effect="plain">{{ sec.count }}</el-tag>
+      </div>
+      <div v-for="g in sec.groups" :key="sec.key + '|' + g.key" class="cust-group">
         <div class="cust-head" @click="toggleGroup(g.key)">
           <div class="cust-left">
             <el-icon class="cust-caret" :class="{ open: isGroupOpen(g.key) }"><ArrowRight /></el-icon>
@@ -56,7 +61,6 @@
                 <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
               </div>
             </div>
-            <div v-if="!g.rows.length" class="m-empty">还没有报价单</div>
           </div>
 
       <el-table v-else :data="g.rows" v-loading="loading" empty-text="还没有报价单">
@@ -108,6 +112,7 @@
           </el-table>
         </div>
       </div>
+      </template>
       <div v-if="!list.length" class="m-empty">还没有报价单</div>
     </div>
 
@@ -402,7 +407,7 @@ interface ItemRow {
 }
 
 const list = ref<Quotation[]>([])
-// ---- 按客户折叠：未完成的排在前，已完成排后 ----
+// ---- 按客户折叠：未完成 / 已完成 两段，各自按客户分组 ----
 const openGroups = ref<Record<string, boolean>>({})
 
 function toggleGroup(key: string) {
@@ -412,37 +417,49 @@ function toggleGroup(key: string) {
 function isGroupOpen(key: string) {
   const v = openGroups.value[key]
   if (v !== undefined) return v
-  const g = groupedQuotes.value.find((x) => x.key === key)
+  const g = allGroups.value.find((x) => x.key === key)
   return !!g && g.pending > 0
 }
 
-const groupedQuotes = computed(() => {
+function buildGroups(rows: Quotation[]) {
   const map = new Map<string, Quotation[]>()
-  for (const r of list.value) {
+  for (const r of rows) {
     const name = (r.client || '').trim() || '未指定客户'
     if (!map.has(name)) map.set(name, [])
     map.get(name)!.push(r)
   }
-  const groups = [...map.entries()].map(([name, rows]) => {
-    const sorted = rows.slice().sort((a, b) => {
-      if (!!a.completed !== !!b.completed) return a.completed ? 1 : -1
-      return (b.quote_date || '').localeCompare(a.quote_date || '') || b.id - a.id
+  return [...map.entries()]
+    .map(([name, list2]) => {
+      const sorted = list2.slice().sort((a, b) => (b.quote_date || '').localeCompare(a.quote_date || '') || b.id - a.id)
+      let total = 0
+      for (const r of sorted) total += Number(r.total || 0)
+      return { key: name, name, rows: sorted, pending: sorted.filter((r) => !r.completed).length, total: Number(total.toFixed(2)) }
     })
-    let pending = 0
-    let total = 0
-    for (const r of sorted) {
-      if (!r.completed) pending++
-      total += Number(r.total || 0)
-    }
-    return { key: name, name, rows: sorted, pending, total: Number(total.toFixed(2)) }
-  })
-  groups.sort((a, b) => {
-    if (a.pending > 0 !== b.pending > 0) return a.pending > 0 ? -1 : 1
-    if (a.name === '未指定客户') return 1
-    if (b.name === '未指定客户') return -1
-    return a.name.localeCompare(b.name)
-  })
-  return groups
+    .sort((a, b) => {
+      if (a.name === '未指定客户') return 1
+      if (b.name === '未指定客户') return -1
+      return a.name.localeCompare(b.name)
+    })
+}
+
+const allGroups = computed(() => buildGroups(list.value))
+
+const quoteSections = computed(() => {
+  const pending = list.value.filter((r) => !r.completed)
+  const done = list.value.filter((r) => r.completed)
+  const made = buildGroups(done)
+  // 已完成的分组默认收起
+  for (const g of made) {
+    if (openGroups.value['done|' + g.key] === undefined) openGroups.value['done|' + g.key] = false
+    g.key = 'done|' + g.key
+  }
+  for (const g of buildGroups(pending)) {
+    if (openGroups.value[g.key] === undefined) openGroups.value[g.key] = true
+  }
+  return [
+    { key: 'todo', title: '未完成', count: pending.length, groups: buildGroups(pending) },
+    { key: 'done', title: '已完成', count: done.length, groups: made },
+  ]
 })
 
 const loading = ref(false)
@@ -920,6 +937,23 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+  background: #fafafa;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+
+.sec-head:first-child {
+  margin-top: 0;
+}
+
 .cust-group {
   border-bottom: 1px solid #f0f2f5;
 }

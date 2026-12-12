@@ -16,7 +16,12 @@
     </div>
 
     <div class="card">
-      <div v-for="g in groupedRows" :key="g.key" class="cust-group">
+      <template v-for="sec in settleSections" :key="sec.key">
+      <div v-if="sec.groups.length" class="sec-head">
+        <span>{{ sec.title }}</span>
+        <el-tag size="small" :type="sec.key === 'done' ? 'info' : 'warning'" effect="plain">{{ sec.count }}</el-tag>
+      </div>
+      <div v-for="g in sec.groups" :key="sec.key + '|' + g.key" class="cust-group">
         <div class="cust-head" @click="toggleGroup(g.key)">
           <div class="cust-left">
             <el-icon class="cust-caret" :class="{ open: isGroupOpen(g.key) }"><ArrowRight /></el-icon>
@@ -120,6 +125,7 @@
 
         </div>
       </div>
+      </template>
       <div v-if="!list.length" class="m-empty">还没有结算单</div>
     </div>
 
@@ -552,7 +558,7 @@ const unsettledTotal = computed(() =>
   Number(list.value.reduce((sum, r) => sum + unsettledOf(r), 0).toFixed(2)),
 )
 
-// ---- 按客户折叠 ----
+// ---- 按客户折叠：未结清 / 已结清 两段 ----
 const openGroups = ref<Record<string, boolean>>({})
 
 function toggleGroup(key: string) {
@@ -562,44 +568,57 @@ function toggleGroup(key: string) {
 function isGroupOpen(key: string) {
   const v = openGroups.value[key]
   if (v !== undefined) return v
-  const g = groupedRows.value.find((x) => x.key === key)
+  const g = allGroups.value.find((x) => x.key === key)
   return !!g && g.unsettled > 0
 }
 
-const groupedRows = computed(() => {
+function buildSettleGroups(rows: Settlement[]) {
   const map = new Map<string, Settlement[]>()
-  for (const r of list.value) {
+  for (const r of rows) {
     const name = (r.customer_name || r.payee || '').trim() || '未指定客户'
     if (!map.has(name)) map.set(name, [])
     map.get(name)!.push(r)
   }
-  const groups = [...map.entries()].map(([name, rows]) => {
-    const sorted = rows.slice().sort((a, b) => {
-      if (!!a.settled !== !!b.settled) return a.settled ? 1 : -1
-      return (b.settle_date || '').localeCompare(a.settle_date || '') || b.id - a.id
+  return [...map.entries()]
+    .map(([name, list2]) => {
+      const sorted = list2.slice().sort((a, b) => (b.settle_date || '').localeCompare(a.settle_date || '') || b.id - a.id)
+      let unsettled = 0
+      let total = 0
+      for (const r of sorted) {
+        unsettled += unsettledOf(r)
+        total += Number(r.payable || 0)
+      }
+      return {
+        key: name,
+        name,
+        rows: sorted,
+        unsettled: Number(unsettled.toFixed(2)),
+        total: Number(total.toFixed(2)),
+      }
     })
-    let unsettled = 0
-    let total = 0
-    for (const r of sorted) {
-      unsettled += unsettledOf(r)
-      total += Number(r.payable || 0)
-    }
-    return {
-      key: name,
-      name,
-      rows: sorted,
-      unsettled: Number(unsettled.toFixed(2)),
-      total: Number(total.toFixed(2)),
-    }
-  })
-  groups.sort((a, b) => {
-    if (a.unsettled > 0 !== b.unsettled > 0) return a.unsettled > 0 ? -1 : 1
-    if (a.name === '未指定客户') return 1
-    if (b.name === '未指定客户') return -1
-    return a.name.localeCompare(b.name)
-  })
-  return groups
+    .sort((a, b) => {
+      if (a.name === '未指定客户') return 1
+      if (b.name === '未指定客户') return -1
+      return a.name.localeCompare(b.name)
+    })
+}
+
+const allGroups = computed(() => buildSettleGroups(list.value))
+
+const settleSections = computed(() => {
+  const open = list.value.filter((r) => !r.settled)
+  const done = list.value.filter((r) => r.settled)
+  const doneGroups = buildSettleGroups(done)
+  for (const g of doneGroups) g.key = 'done|' + g.key
+  for (const g of buildSettleGroups(open)) {
+    if (openGroups.value[g.key] === undefined) openGroups.value[g.key] = true
+  }
+  return [
+    { key: 'todo', title: '未结清', count: open.length, groups: buildSettleGroups(open) },
+    { key: 'done', title: '已结清', count: done.length, groups: doneGroups },
+  ]
 })
+
 
 const isMobile = useIsMobile()
 
@@ -1389,6 +1408,23 @@ onMounted(async () => {
 
 .auto-row .form-tip {
   margin: 0;
+}
+
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+  background: #fafafa;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+
+.sec-head:first-child {
+  margin-top: 0;
 }
 
 .cust-group {
