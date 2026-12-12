@@ -198,6 +198,14 @@
         </template>
       </div>
     </template>
+
+    <SizeCalcDialog
+      v-model="sizeDialog"
+      :initial-kind="((sizeKind || 'ceil') as CalcKind)"
+      :initial-l="draftSizeL"
+      :initial-w="draftSizeW"
+      @apply="onSizeApply"
+    />
   </el-dialog>
 </template>
 
@@ -205,6 +213,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import SizeCalcDialog, { type SizeCalcApply } from './SizeCalcDialog.vue'
+import type { CalcKind } from '../utils/calcSize'
 import { money } from '../utils/format'
 import { api, type PriceItem } from '../api'
 
