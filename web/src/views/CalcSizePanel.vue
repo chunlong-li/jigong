@@ -110,29 +110,6 @@
           </el-form-item>
         </template>
 
-        <template v-else-if="kind === 'layout'">
-          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
-          <el-form-item label="单块规格">
-            <el-input v-model="p.panelSpec" placeholder="如 300*600（毫米）" style="width: 200px" />
-          </el-form-item>
-          <el-form-item label="排版方向">
-            <el-radio-group v-model="p.panelDir">
-              <el-radio-button value="long">长边顺 L</el-radio-button>
-              <el-radio-button value="cross">长边顺 W</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="进位方式">
-            <el-radio-group v-model="p.panelRound">
-              <el-radio-button value="whole">整片（不可切）</el-radio-button>
-              <el-radio-button value="half">半片（可切）</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="材料名称">
-            <el-input v-model="p.matName" placeholder="如：300*600铝扣板" style="width: 220px" />
-          </el-form-item>
-        </template>
-
         <template v-else-if="kind === 'perimeter'">
           <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
           <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /><span class="form-tip" style="margin-left:8px">不填就只按长度算</span></el-form-item>
@@ -289,7 +266,6 @@ function switchKind(k: CalcKind) {
   if (k === 'eyelid') Object.assign(p, { js: 0.4, plyL: 1, gsH: 1, gsW: 1 })
   if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
   if (k === 'perimeter') Object.assign(p, { pieceLen: 3, matName: '阴阳角条' })
-  if (k === 'layout') Object.assign(p, { panelSpec: '300*600', panelDir: 'long', panelRound: 'whole', matName: '300*600铝扣板' })
   if (k === 'keel') Object.assign(p, { spacing: 0.4, stock: 3, overlap: 0.2 })
 }
 
