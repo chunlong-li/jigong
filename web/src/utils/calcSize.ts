@@ -1,7 +1,7 @@
 // 按房间尺寸算料（参考木工报价 App 的参数化算法）
 // 公式说明：板材 1.22×2.44=2.976㎡/张；龙骨按 4m/根；损耗用倍数 k=1+损耗%
 
-export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter' | 'keel'
+export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'keel'
 
 export interface CalcResult {
   qty: number
@@ -56,7 +56,6 @@ export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'eyelid', name: '双眼皮吊顶', unit: '米' },
   { key: 'alu', name: '铝扣板吊顶', unit: '㎡' },
   { key: 'cab', name: '柜子（投影面积）', unit: '㎡' },
-  { key: 'perimeter', name: '按周长（边角/线条）', unit: '米' },
   { key: 'keel', name: '龙骨排料（3米料）', unit: '根' },
 ]
 
@@ -321,21 +320,55 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     return { qty: round(L * W), unit: '㎡', mats, note }
   }
 
-  if (kind === 'perimeter') {
+  if (kind === 'keel') {
     const L = +p.L || 0
-    const W = +p.W || 0
-    const per = W > 0 ? 2 * (L + W) : L
-    const perK = per * k
-    const pl = +p.pieceLen || 0
-    const pieces = pl > 0 ? Math.ceil(perK / pl) : 0
-    const mats = pl > 0
-      ? [{ name: p.matName || '阴阳角条', qty: pieces, unit: '根' }]
-      : [{ name: p.matName || '阴阳角条', qty: round(perK), unit: '米' }]
+    const H = +p.H || 0
+    const spacing = Math.max(0.1, +p.spacing || 0.4)
+    const stock = Math.max(0.5, +p.stock || 3)
+    const overlap = Math.max(0, +p.overlap || 0)
+
+    const segmentsOf = (h: number) => {
+      const out: number[] = []
+      let need = h * k
+      let guard = 0
+      while (need > 1e-6 && guard++ < 100) {
+        const take = Math.min(stock, need)
+        out.push(Number(take.toFixed(3)))
+        need -= take
+        if (need > 1e-6) need += overlap
+      }
+      return out
+    }
+
+    const lines = H > 0 && L > 0 ? Math.max(1, Math.ceil(L / spacing) + 1) : 0
+    const perLine = lines > 0 ? segmentsOf(H) : []
+    const allSegs: number[] = []
+    for (let i = 0; i < lines; i++) allSegs.push(...perLine)
+
+    const bars: number[][] = []
+    for (const seg of allSegs.slice().sort((x, y) => y - x)) {
+      let placed = false
+      for (const bar of bars) {
+        const used = bar.reduce((x, y) => x + y, 0)
+        if (used + seg <= stock + 1e-6) {
+          bar.push(seg)
+          placed = true
+          break
+        }
+      }
+      if (!placed) bars.push([seg])
+    }
+    for (const bar of bars) bar.sort((x, y) => y - x)
+
+    const totalLen = allSegs.reduce((x, y) => x + y, 0)
+    const usage = bars.length > 0 ? (totalLen / (bars.length * stock)) * 100 : 0
+
     return {
-      qty: round(per),
-      unit: '米',
-      mats,
-      note: W > 0 ? `(${L}+${W})×2=周长${round(per)}米` : `周长${round(per)}米`,
+      qty: bars.length,
+      unit: '根',
+      mats: [{ name: `龙骨 ${stock}m`, qty: bars.length, unit: '根' }],
+      note: `${lines} 根立骨 × 每根 ${perLine.length} 段 = ${allSegs.length} 段 / ${totalLen.toFixed(2)}m；共需 ${bars.length} 根 ${stock}m，利用率 ${usage.toFixed(1)}%`,
+      cutPlan: bars.map((bar) => bar.map((v) => Number(v.toFixed(2)))),
     }
   }
 

@@ -15,13 +15,20 @@
 
     <div class="card">
       <p class="form-tip" style="margin: 0 0 10px">
-        尺寸可以直接写算式（如 3.2*2.8、5*4-1.2），回车或点别处自动算出结果填回去。
+        尺寸可以直接写算式（如 3.2*2.8、5*4-1.2），回车或点处自动算出结果填回去。
+        <span style="margin-left: 10px">
+          尺寸单位：
+          <el-radio-group v-model="dimUnit" size="small">
+            <el-radio-button value="m">米</el-radio-button>
+            <el-radio-button value="cm">厘米</el-radio-button>
+          </el-radio-group>
+        </span>
       </p>
       <el-form label-width="110px" style="max-width: 720px">
         <template v-if="kind === 'wall'">
-          <el-form-item label="长度 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="高度 H(m)"><CalcInput v-model="p.H" /></el-form-item>
-          <el-form-item label="竖骨间距(m)"><CalcInput v-model="p.js" /></el-form-item>
+          <el-form-item :label="`长度 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`高度 H(${dimUnit})`"><MeterInput v-model="p.H" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="竖骨间距(cm)"><MeterInput v-model="p.js" unit="cm" /></el-form-item>
           <el-form-item label="开洞面积(㎡)"><CalcInput v-model="p.open" /></el-form-item>
           <el-form-item label="封板面数">
             <el-radio-group v-model="p.faces">
@@ -44,12 +51,12 @@
         </template>
 
         <template v-else-if="kind === 'ceil' || kind === 'mu'">
-          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
-          <el-form-item label="主骨间距(m)"><CalcInput v-model="p.ms" /></el-form-item>
-          <el-form-item label="副骨间距(m)"><CalcInput v-model="p.cs" /></el-form-item>
-          <el-form-item label="吊杆间距(m)" v-if="kind === 'ceil'">
-            <CalcInput v-model="p.ds" />
+          <el-form-item :label="`长 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`宽 W(${dimUnit})`"><MeterInput v-model="p.W" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="主骨间距(cm)"><MeterInput v-model="p.ms" unit="cm" /></el-form-item>
+          <el-form-item label="副骨间距(cm)"><MeterInput v-model="p.cs" unit="cm" /></el-form-item>
+          <el-form-item label="吊杆间距(cm)" v-if="kind === 'ceil'">
+            <MeterInput v-model="p.ds" unit="cm" />
           </el-form-item>
           <el-form-item label="板层">
             <el-radio-group v-model="p.layers">
@@ -60,10 +67,10 @@
         </template>
 
         <template v-else-if="kind === 'edge' || kind === 'eyelid'">
-          <el-form-item label="长度 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="下垂高(cm)"><CalcInput v-model="p.H" /></el-form-item>
-          <el-form-item label="平面宽(cm)"><CalcInput v-model="p.W" /></el-form-item>
-          <el-form-item label="龙骨间距(m)"><CalcInput v-model="p.js" /></el-form-item>
+          <el-form-item :label="`长度 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="下垂高(cm)"><MeterInput v-model="p.H" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="平面宽(cm)"><MeterInput v-model="p.W" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="龙骨间距(cm)"><MeterInput v-model="p.js" unit="cm" /></el-form-item>
           <template v-if="kind === 'edge'">
             <el-form-item label="立面石膏层"><el-input-number v-model="p.gsH" :min="1" :max="3" /></el-form-item>
             <el-form-item label="底面石膏层"><el-input-number v-model="p.gsW" :min="1" :max="3" /></el-form-item>
@@ -76,8 +83,8 @@
         </template>
 
         <template v-else-if="kind === 'alu'">
-          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
+          <el-form-item :label="`长 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`宽 W(${dimUnit})`"><MeterInput v-model="p.W" :unit="dimUnit" /></el-form-item>
           <el-form-item label="板规格">
             <el-select v-model="p.spec" style="width: 200px">
               <el-option label="300×600" value="300x600" />
@@ -94,38 +101,55 @@
         </template>
 
         <template v-else-if="kind === 'keel'">
-          <el-form-item label="墙长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="高度 H(m)"><CalcInput v-model="p.H" /></el-form-item>
-          <el-form-item label="龙骨间距(m)">
-            <CalcInput v-model="p.spacing" />
-            <span class="form-tip" style="margin-left: 8px">40cm 填 0.4，30cm 填 0.3</span>
+          <el-form-item :label="`墙长 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`高度 H(${dimUnit})`"><MeterInput v-model="p.H" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="龙骨间距(cm)">
+            <MeterInput v-model="p.spacing" unit="cm" />
+            <span class="form-tip" style="margin-left: 8px">常用 40 或 30</span>
           </el-form-item>
-          <el-form-item label="单根料长(m)">
-            <CalcInput v-model="p.stock" />
+          <el-form-item label="单根料长(cm)">
+            <MeterInput v-model="p.stock" unit="cm" />
             <span class="form-tip" style="margin-left: 8px">轻钢龙骨一般 3 米</span>
           </el-form-item>
-          <el-form-item label="接头重叠(m)">
-            <CalcInput v-model="p.overlap" />
+          <el-form-item label="接头重叠(cm)">
+            <MeterInput v-model="p.overlap" unit="cm" />
+            <span class="form-tip" style="margin-left: 8px">接长时两根重叠部分，一般 0.2</span>
+          </el-form-item>
+        </template>
+
+        <template v-else-if="kind === 'keel'">
+          <el-form-item :label="`墙长 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`高度 H(${dimUnit})`"><MeterInput v-model="p.H" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="龙骨间距(cm)">
+            <MeterInput v-model="p.spacing" unit="cm" />
+            <span class="form-tip" style="margin-left: 8px">常用 40 或 30</span>
+          </el-form-item>
+          <el-form-item label="单根料长(cm)">
+            <MeterInput v-model="p.stock" unit="cm" />
+            <span class="form-tip" style="margin-left: 8px">轻钢龙骨一般 3 米</span>
+          </el-form-item>
+          <el-form-item label="接头重叠(cm)">
+            <MeterInput v-model="p.overlap" unit="cm" />
             <span class="form-tip" style="margin-left: 8px">接长时两根重叠部分，一般 0.2</span>
           </el-form-item>
         </template>
 
         <template v-else-if="kind === 'perimeter'">
-          <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
-          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /><span class="form-tip" style="margin-left:8px">不填就只按长度算</span></el-form-item>
+          <el-form-item :label="`长 L(${dimUnit})`"><MeterInput v-model="p.L" :unit="dimUnit" /></el-form-item>
+          <el-form-item :label="`宽 W(${dimUnit})`"><MeterInput v-model="p.W" :unit="dimUnit" /><span class="form-tip" style="margin-left:8px">不填就只按长度算</span></el-form-item>
           <el-form-item label="材料名称">
             <el-input v-model="p.matName" placeholder="如：阴阳角条 / 石膏线 / 踢脚线" style="width: 220px" />
           </el-form-item>
-          <el-form-item label="单根长度(m)">
-            <CalcInput v-model="p.pieceLen" />
+          <el-form-item label="单根长度(cm)">
+            <MeterInput v-model="p.pieceLen" unit="cm" />
             <span class="form-tip" style="margin-left: 8px">周长 ÷ 单根长度 = 根数</span>
           </el-form-item>
         </template>
 
         <template v-else>
-          <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
-          <el-form-item label="高 H(m)"><CalcInput v-model="p.H" /></el-form-item>
-          <el-form-item label="深 D(m)"><CalcInput v-model="p.D" /></el-form-item>
+          <el-form-item :label="`宽 W(${dimUnit})`"><MeterInput v-model="p.W" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="高 H(m)"><MeterInput v-model="p.H" :unit="dimUnit" /></el-form-item>
+          <el-form-item label="深 D(m)"><MeterInput v-model="p.D" unit="cm" /></el-form-item>
           <el-form-item label="中间立板"><el-input-number v-model="p.mid" :min="0" :max="6" /></el-form-item>
           <el-form-item label="每格层板"><el-input-number v-model="p.shelf" :min="0" :max="10" /></el-form-item>
           <el-form-item label="门扇数"><el-input-number v-model="p.door" :min="0" :max="8" /></el-form-item>
@@ -226,6 +250,7 @@ import {
 } from '../utils/calcSize'
 import type { PriceItem } from '../api'
 import CalcInput from '../components/CalcInput.vue'
+import MeterInput from '../components/MeterInput.vue'
 
 const kind = ref<CalcKind>('ceil')
 const p = reactive<CalcParams>({ ...DEFAULT_PARAMS })
@@ -282,7 +307,6 @@ function switchKind(k: CalcKind) {
   if (k === 'edge') Object.assign(p, { js: 0.4, gsH: 3, gsW: 1 })
   if (k === 'eyelid') Object.assign(p, { js: 0.4, plyL: 1, gsH: 1, gsW: 1 })
   if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
-  if (k === 'perimeter') Object.assign(p, { pieceLen: 3, matName: '阴阳角条' })
   if (k === 'keel') Object.assign(p, { spacing: 0.4, stock: 3, overlap: 0.2 })
 }
 
