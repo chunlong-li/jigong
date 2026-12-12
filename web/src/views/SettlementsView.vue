@@ -782,6 +782,15 @@ async function onProjectChange(id: number) {
   form.period_end = today()
   period.value = [start, today()]
 
+  // 客户：优先项目绑定的客户档案，其次项目里填的客户名
+  const custName = (p.customer_name || p.client || '').trim()
+  if (custName) {
+    customerPick.value = custName
+    form.payee = custName
+    const hit = customerOptions.value.find((c) => c.name === custName)
+    form.customer_id = hit ? hit.id : p.customer_id || 0
+  }
+
   // 承包方式跟项目走，但点工单价要用工人均价，先拉数据
   await loadRates(id)
   if (p.contract_type) form.contract_type = p.contract_type

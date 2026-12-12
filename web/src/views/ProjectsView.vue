@@ -51,7 +51,9 @@
       <el-table v-else :data="list" v-loading="loading" empty-text="还没有项目，先新建一个">
         <el-table-column prop="name" label="项目名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="site_address" label="工地地址" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="client" label="客户" width="110" show-overflow-tooltip />
+        <el-table-column label="客户" width="120" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.customer_name || row.client || '—' }}</template>
+        </el-table-column>
         <el-table-column label="来源报价单" width="130" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="row.quotation_id" size="small" type="success" effect="plain">
@@ -108,7 +110,18 @@
           <el-input v-model="form.site_address" placeholder="选填" />
         </el-form-item>
         <el-form-item label="客户">
-          <el-input v-model="form.client" placeholder="甲方 / 业主名称" />
+          <el-select
+            v-model="form.client"
+            filterable
+            clearable
+            allow-create
+            default-first-option
+            placeholder="选择客户，或直接输入名称"
+            style="width: 100%"
+            @change="onClientChange"
+          >
+            <el-option v-for="c in customerOptions" :key="c.id" :label="c.name" :value="c.name" />
+          </el-select>
         </el-form-item>
         <el-form-item label="联系人">
           <el-input v-model="form.contact" placeholder="联系人及电话" />
@@ -250,7 +263,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type Material, type PriceItem, type Project } from '../api'
+import { api, type Customer, type Material, type PriceItem, type Project } from '../api'
 import { money, qty, today } from '../utils/format'
 import { useIsMobile } from '../composables/useIsMobile'
 
@@ -268,6 +281,7 @@ const empty = (): Partial<Project> => ({
   name: '',
   site_address: '',
   client: '',
+  customer_id: 0,
   contact: '',
   contract_amount: 0,
   start_date: today(),
@@ -275,6 +289,15 @@ const empty = (): Partial<Project> => ({
   contract_type: '包工包料',
   remark: '',
 })
+
+const customerOptions = ref<Customer[]>([])
+
+function onClientChange(v: string) {
+  const name = (v || '').trim()
+  form.client = name
+  const hit = customerOptions.value.find((c) => c.name === name)
+  form.customer_id = hit ? hit.id : 0
+}
 
 const form = reactive<Partial<Project>>(empty())
 
@@ -288,6 +311,9 @@ async function load() {
     if (keyword.value) params.q = keyword.value
     if (status.value) params.status = status.value
     list.value = await api.projects(params)
+    if (!customerOptions.value.length) {
+      customerOptions.value = await api.customers()
+    }
   } catch (e: any) {
     ElMessage.error(e.message)
   } finally {

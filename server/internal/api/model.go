@@ -3,6 +3,8 @@ package api
 // 数据传输结构。金额字段单位为元，保留两位小数。
 
 type Project struct {
+	CustomerID   int64  `json:"customer_id"`
+	CustomerName string `json:"customer_name"`
 	ID             int64   `json:"id"`
 	Name           string  `json:"name"`
 	SiteAddress    string  `json:"site_address"`

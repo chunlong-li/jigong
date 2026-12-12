@@ -1,6 +1,8 @@
 // 统一 API 客户端与数据类型
 
 export interface Project {
+  customer_id: number
+  customer_name?: string
   id: number
   name: string
   site_address: string

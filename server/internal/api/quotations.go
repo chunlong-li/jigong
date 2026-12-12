@@ -129,6 +129,14 @@ func (s *Server) createQuotation(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
+	if x.CustomerID == 0 {
+		if cid, cname := s.projectCustomer(x.ProjectID); cid > 0 || cname != "" {
+			x.CustomerID = cid
+			if strings.TrimSpace(x.Client) == "" {
+				x.Client = cname
+			}
+		}
+	}
 	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
 		x.CustomerID = s.ensureCustomerByName(x.Client)
 	}
@@ -222,6 +230,14 @@ func (s *Server) updateQuotation(w http.ResponseWriter, r *http.Request) {
 	if msg := s.recalcQuotation(&x); msg != "" {
 		fail(w, 400, msg)
 		return
+	}
+	if x.CustomerID == 0 {
+		if cid, cname := s.projectCustomer(x.ProjectID); cid > 0 || cname != "" {
+			x.CustomerID = cid
+			if strings.TrimSpace(x.Client) == "" {
+				x.Client = cname
+			}
+		}
 	}
 	if x.CustomerID == 0 && strings.TrimSpace(x.Client) != "" {
 		x.CustomerID = s.ensureCustomerByName(x.Client)
@@ -442,10 +458,10 @@ func (s *Server) acceptQuotation(w http.ResponseWriter, r *http.Request) {
 	t := now()
 	var pid int64
 	if err := tx.QueryRow(`INSERT INTO projects
-		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, customer_id, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 		name, address, client, contact, round2(q.Total), time.Now().Format("2006-01-02"), "active", ct,
-		"由报价单 "+q.QuoteNo+" 接单生成", t, t).Scan(&pid); err != nil {
+		"由报价单 "+q.QuoteNo+" 接单生成", nullableID(q.CustomerID), t, t).Scan(&pid); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}

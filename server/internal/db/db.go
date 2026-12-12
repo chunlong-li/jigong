@@ -785,6 +785,28 @@ func migrateWorkers(d *sql.DB) error {
 		return err
 	}
 
+	if cols, err := tableColumns(d, "projects"); err == nil && !cols["customer_id"] {
+		if _, err := d.Exec(`ALTER TABLE projects ADD COLUMN customer_id INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+
+	// 老数据：项目的「客户」被误填成项目名，清掉；再按报价单把客户绑回来
+	if _, err := d.Exec(`UPDATE projects SET client = '' WHERE TRIM(client) <> '' AND TRIM(client) = TRIM(name)`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`UPDATE projects SET customer_id =
+		(SELECT c.id FROM customers c WHERE c.name = TRIM(projects.client) LIMIT 1)
+		WHERE COALESCE(customer_id,0) = 0 AND TRIM(COALESCE(client,'')) <> ''
+		  AND EXISTS (SELECT 1 FROM customers c WHERE c.name = TRIM(projects.client))`); err != nil {
+		return err
+	}
+	if _, err := d.Exec(`UPDATE projects SET customer_id = COALESCE((SELECT q.customer_id FROM quotations q
+		WHERE q.project_id = projects.id AND COALESCE(q.customer_id,0) > 0 ORDER BY q.id DESC LIMIT 1), 0)
+		WHERE COALESCE(customer_id,0) = 0`); err != nil {
+		return err
+	}
+
 	// 删除误加的「材料预算」价目数据（该分类已废弃）
 	if _, err := d.Exec(`DELETE FROM price_items WHERE kind = 'budget'`); err != nil {
 		return err

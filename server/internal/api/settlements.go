@@ -215,7 +215,15 @@ func (s *Server) createSettlement(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
-		if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		if x.CustomerID == 0 {
+		if cid, cname := s.projectCustomer(x.ProjectID); cid > 0 || cname != "" {
+			x.CustomerID = cid
+			if strings.TrimSpace(x.Payee) == "" {
+				x.Payee = cname
+			}
+		}
+	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
 		x.CustomerID = s.ensureCustomerByName(x.Payee)
 	}
 tx, err := s.db.Begin()
@@ -475,7 +483,15 @@ func (s *Server) updateSettlement(w http.ResponseWriter, r *http.Request) {
 	}
 	x.ID = id
 
-		if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
+		if x.CustomerID == 0 {
+		if cid, cname := s.projectCustomer(x.ProjectID); cid > 0 || cname != "" {
+			x.CustomerID = cid
+			if strings.TrimSpace(x.Payee) == "" {
+				x.Payee = cname
+			}
+		}
+	}
+	if x.CustomerID == 0 && strings.TrimSpace(x.Payee) != "" {
 		x.CustomerID = s.ensureCustomerByName(x.Payee)
 	}
 tx, err := s.db.Begin()

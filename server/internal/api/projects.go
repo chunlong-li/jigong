@@ -17,10 +17,11 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 
 	sqlStr := `SELECT p.id, p.name, p.site_address, p.client, p.contact, p.contract_amount,
 	                  p.start_date, p.status, p.contract_type, p.remark,
-	                  COALESCE((SELECT id FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), 0),
-	                  COALESCE((SELECT quote_no FROM quotations WHERE project_id = p.id ORDER BY id DESC LIMIT 1), ''),
+	                  COALESCE(p.customer_id,0), COALESCE(NULLIF(c.name,''), p.client),
+	                  COALESCE((SELECT q1.id FROM quotations q1 WHERE q1.project_id = p.id ORDER BY q1.id DESC LIMIT 1), 0),
+	                  COALESCE((SELECT q2.quote_no FROM quotations q2 WHERE q2.project_id = p.id ORDER BY q2.id DESC LIMIT 1), ''),
 	                  p.created_at, p.updated_at
-	           FROM projects p WHERE 1=1`
+	           FROM projects p LEFT JOIN customers c ON c.id = p.customer_id WHERE 1=1`
 	args := []any{}
 	if q != "" {
 		sqlStr += ` AND (p.name LIKE ? OR p.client LIKE ? OR p.site_address LIKE ?)`
@@ -28,10 +29,10 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 		args = append(args, like, like, like)
 	}
 	if status != "" {
-		sqlStr += ` AND status = ?`
+		sqlStr += ` AND p.status = ?`
 		args = append(args, status)
 	}
-	sqlStr += ` ORDER BY id DESC`
+	sqlStr += ` ORDER BY p.id DESC`
 
 	rows, err := s.db.Query(sqlStr, args...)
 	if err != nil {
@@ -45,6 +46,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 		var p Project
 		if err := rows.Scan(&p.ID, &p.Name, &p.SiteAddress, &p.Client, &p.Contact,
 			&p.ContractAmount, &p.StartDate, &p.Status, &p.ContractType, &p.Remark,
+			&p.CustomerID, &p.CustomerName,
 			&p.QuotationID, &p.QuotationNo, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
@@ -72,11 +74,14 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		p.ContractType = "包工包料"
 	}
 	t := now()
+	if p.CustomerID == 0 && strings.TrimSpace(p.Client) != "" {
+		p.CustomerID = s.ensureCustomerByName(p.Client)
+	}
 	err := s.db.QueryRow(`INSERT INTO projects
-		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, customer_id, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 		p.Name, p.SiteAddress, p.Client, p.Contact, round2(p.ContractAmount),
-		p.StartDate, p.Status, p.ContractType, p.Remark, t, t).Scan(&p.ID)
+		p.StartDate, p.Status, p.ContractType, p.Remark, nullableID(p.CustomerID), t, t).Scan(&p.ID)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -247,4 +252,16 @@ func (s *Server) listProjectWorklogWorkers(w http.ResponseWriter, r *http.Reques
 		})
 	}
 	writeJSON(w, 200, out)
+}
+
+// projectCustomer 取工地绑定的客户（id 与名称）。
+func (s *Server) projectCustomer(projectID int64) (int64, string) {
+	if projectID <= 0 {
+		return 0, ""
+	}
+	var cid int64
+	var name string
+	_ = s.db.QueryRow(`SELECT COALESCE(p.customer_id,0), COALESCE(NULLIF(c.name,''), p.client)
+		FROM projects p LEFT JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`, projectID).Scan(&cid, &name)
+	return cid, name
 }
