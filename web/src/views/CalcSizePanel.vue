@@ -278,6 +278,10 @@ const spec = computed<CalcSpec>(() => {
 
 const result = computed(() => computeCalc(kind.value, p, spec.value))
 
+const DIM_KEY = 'jigong.dimUnit'
+const dimUnit = ref<'m' | 'cm'>((localStorage.getItem(DIM_KEY) as 'm' | 'cm') || 'm')
+watch(dimUnit, (v) => localStorage.setItem(DIM_KEY, v))
+
 function kindName(k: string) {
   return KINDS.find((x) => x.key === k)?.name || k
 }
