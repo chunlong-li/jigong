@@ -83,6 +83,9 @@ export interface CalcParams {
   spacing: number
   stock: number
   overlap: number
+  cs3: number
+  ms3: number
+  hangerLen: number
   D: number
   mid: number
   shelf: number
@@ -114,6 +117,9 @@ export const DEFAULT_PARAMS: CalcParams = {
   spacing: 0.4,
   stock: 3,
   overlap: 0.2,
+  cs3: 0.3,
+  ms3: 1,
+  hangerLen: 1,
   D: 0.6,
   mid: 0,
   shelf: 2,
@@ -245,75 +251,63 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     const L = +p.L || 0
     const W = +p.W || 0
     const sp = (p.spec || '600x600').split('x').map((v) => Number(v) || 0)
-    const longMM = Math.max(sp[0], sp[1]) || 600 // 长边
-    const shortMM = Math.min(sp[0], sp[1]) || 300 // 短边
-    // a 沿 L 方向的板边长，b 沿 W 方向（"顺长边" = 长边顺着 L）
-    let a = (p.dir === 'long' ? longMM : shortMM) / 1000
-    let b = (p.dir === 'long' ? shortMM : longMM) / 1000
-    if (p.dir === 'cross') {
-      const t = a
-      a = b
-      b = t
-    }
+    const longMM = Math.max(sp[0], sp[1]) || 600
+    const shortMM = Math.min(sp[0], sp[1]) || 300
+    let a = (p.dir === 'long' ? longMM : shortMM) / 1000 // 沿 L
+    let b = (p.dir === 'long' ? shortMM : longMM) / 1000 // 沿 W
     const boardL = longMM / 1000
     const boardS = shortMM / 1000
+    const stock = Math.max(0.5, +p.stock || 3)
 
-    // 整片：两个方向都铺满
-    const nCols = Math.floor(L / a + 1e-9) // 沿 L 的整片数
-    const nRows = Math.floor(W / b + 1e-9) // 沿 W 的整片数
-    const remL = Math.max(0, L - nCols * a) // 沿 L 的剩余（不足一片）
-    const remW = Math.max(0, W - nRows * b) // 沿 W 的剩余
+    // ---- 扣板片数（整片 + 补边）----
+    const nCols = Math.floor(L / a + 1e-9)
+    const nRows = Math.floor(W / b + 1e-9)
+    const remL = Math.max(0, L - nCols * a)
+    const remW = Math.max(0, W - nRows * b)
     const full = nCols * nRows
-
-    // 一块整板能开出几张"补边片"
-    const perBoardFor = (pieceL: number, pieceW: number) => {
-      // 板子可以横着或竖着放
-      const fitCount = (bl: number, bs: number) =>
-        Math.floor(bl / pieceL + 1e-9) * Math.floor(bs / pieceW + 1e-9)
-      return Math.max(1, fitCount(boardL, boardS), fitCount(boardS, boardL))
+    const perBoardFor = (pl: number, pw: number) => {
+      const fit = (bl: number, bs: number) => Math.floor(bl / pl + 1e-9) * Math.floor(bs / pw + 1e-9)
+      return Math.max(1, fit(boardL, boardS), fit(boardS, boardL))
     }
-
-    // 沿 L 方向的补边：每行一片（长 re mL × 宽 b），共 nRows 片
     let edgeColBoards = 0
-    if (remL > 1e-6 && nRows > 0) {
-      const per = perBoardFor(remL, Math.min(b, boardS))
-      edgeColBoards = Math.ceil(nRows / per)
-    }
-    // 沿 W 方向的补边：每列一片（宽 remW × 长 a），共 nCols 片
+    if (remL > 1e-6 && nRows > 0) edgeColBoards = Math.ceil(nRows / perBoardFor(remL, Math.min(b, boardS)))
     let edgeRowBoards = 0
-    if (remW > 1e-6 && nCols > 0) {
-      const per = perBoardFor(remW, Math.min(a, boardL))
-      edgeRowBoards = Math.ceil(nCols / per)
-    }
-    // 角落那一小块：两个方向都有余量时需要，尽量从补边余料里出
+    if (remW > 1e-6 && nCols > 0) edgeRowBoards = Math.ceil(nCols / perBoardFor(remW, Math.min(a, boardL)))
     let cornerBoards = 0
     if (remL > 1e-6 && remW > 1e-6) {
-      const per = perBoardFor(remL, remW)
-      cornerBoards = 1
-      // 若补边板有剩余格位，角料能塞进去就不额外加
       const colLeft = edgeColBoards * perBoardFor(remL, Math.min(b, boardS)) - nRows
       const rowLeft = edgeRowBoards * perBoardFor(remW, Math.min(a, boardL)) - nCols
-      if (colLeft > 0 || rowLeft > 0) cornerBoards = 0
-      void per
+      if (!(colLeft > 0 || rowLeft > 0)) cornerBoards = 1
     }
-
     const boards = full + edgeColBoards + edgeRowBoards + cornerBoards
-    const area = L * W
+
+    // ---- 三角龙骨：顺着 L 方向，间距 cs3，条数 = ceil(W / cs3) ----
+    const cs3 = Math.max(0.05, +p.cs3 || 0.3)
+    const triPieces = W > 0 ? Math.max(1, Math.ceil(W / cs3 - 1e-9)) : 0
+    const perBarTri = Math.max(1, Math.floor(stock / Math.max(L, 1e-6) + 1e-9))
+    const triBars = Math.ceil(triPieces / perBarTri)
+
+    // ---- 主龙骨：垂直三角龙骨，跨 L 方向布置，间距 ms3，条数 = ceil(W / ms3) ----
+    const ms3 = Math.max(0.2, +p.ms3 || 1)
+    const mainPieces = W > 0 ? Math.max(1, Math.ceil(W / ms3 - 1e-9)) : 0
+    const perBarMain = Math.max(1, Math.floor(stock / Math.max(L, 1e-6) + 1e-9))
+    const mainBars = Math.ceil(mainPieces / perBarMain)
+
+    // ---- 吊杆：每根主龙骨 2 个挂点，每挂点 hangerLen 米，按 3 米/根 ----
+    const hangerLen = Math.max(0.2, +p.hangerLen || 1)
+    const hangerPoints = mainPieces * 2
+    const hangerBars = Math.ceil((hangerPoints * hangerLen) / stock - 1e-9)
+
     const perim = round(2 * (L + W) * k, 2)
     const mats = [
       { name: `铝扣板 ${p.spec}`, qty: boards, unit: '张' },
-      { name: '三角龙骨', qty: round((nRows + 1) * L, 2), unit: 'm' },
-      { name: '主龙骨', qty: round((nCols + 1) * W, 2), unit: 'm' },
-      { name: '吊杆', qty: nRows * Math.max(1, Math.round(nCols / 2)), unit: '个' },
+      { name: '三角龙骨', qty: triBars, unit: '根' },
+      { name: '主龙骨', qty: mainBars, unit: '根' },
+      { name: '吊杆', qty: hangerBars, unit: '根' },
       { name: '收边条', qty: perim, unit: 'm' },
     ]
-    const edgeNote = `整板${full}+补边${edgeColBoards + edgeRowBoards + cornerBoards}`
-    return {
-      qty: round(area),
-      unit: '㎡',
-      mats,
-      note: `${L}×${W}·${p.spec}·${edgeNote}`,
-    }
+    const note = `${L}×${W}·${p.spec}·整板${full}+补边${boards - full}｜三角龙骨${triPieces}条÷${perBarTri}段/根=${triBars}根｜主龙骨${mainPieces}条÷${perBarMain}段/根=${mainBars}根｜吊杆${hangerPoints}点×${hangerLen}m÷${stock}m=${hangerBars}根`
+    return { qty: round(L * W), unit: '㎡', mats, note }
   }
 
   if (kind === 'perimeter') {
