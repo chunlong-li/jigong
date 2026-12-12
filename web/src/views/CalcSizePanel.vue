@@ -210,9 +210,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRoom } from '../api'
+import { useSizeRulePreset } from '../composables/useSizeRulePreset'
 import {
   DEFAULT_PARAMS,
   DEFAULT_SPEC,
@@ -253,6 +254,21 @@ const spec = computed<CalcSpec>(() => {
 
 const result = computed(() => computeCalc(kind.value, p, spec.value))
 
+// 套用「尺寸算料规则」
+const { pendingApply } = useSizeRulePreset()
+
+watch(
+  pendingApply,
+  (v) => {
+    if (!v) return
+    switchKind(v.kind)
+    Object.assign(p, v.params || {})
+    if (v.name) roomName.value = v.name
+    pendingApply.value = null
+  },
+  { deep: true },
+)
+
 function kindName(k: string) {
   return KINDS.find((x) => x.key === k)?.name || k
 }
@@ -292,6 +308,36 @@ async function saveEntry() {
     })
     ElMessage.success('已录入')
     await loadRooms()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function saveAsRule() {
+  let name = ''
+  try {
+    const r = await ElMessageBox.prompt('给这套参数起个名字（如：主卧吊顶）', '存为规则', {
+      inputValue: roomName.value || '',
+      inputPlaceholder: '规则名称',
+      confirmButtonText: '保存',
+      cancelButtonText: '取消',
+    })
+    name = (r.value || '').trim()
+  } catch {
+    return
+  }
+  if (!name) {
+    ElMessage.warning('名称不能为空')
+    return
+  }
+  try {
+    await api.createSizeRule({
+      name,
+      kind: kind.value,
+      params: JSON.stringify({ ...p }),
+      remark: result.value.note,
+    })
+    ElMessage.success('已保存为规则')
   } catch (e: any) {
     ElMessage.error(e.message)
   }

@@ -5,9 +5,14 @@
         <h2 class="page-title">算料与清单</h2>
         <div class="page-sub">材料清单 · 按尺寸算料 · 按报价单算料</div>
       </div>
-      <el-button @click="openRules">
-        <el-icon><Setting /></el-icon>算料规则
-      </el-button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <el-button type="primary" plain @click="openSizeRules">
+          <el-icon><Files /></el-icon>尺寸算料规则
+        </el-button>
+        <el-button @click="openRules">
+          <el-icon><Setting /></el-icon>算料规则
+        </el-button>
+      </div>
     </div>
 
     <el-tabs v-model="tab">
@@ -58,6 +63,30 @@
 
       </el-tab-pane>
     </el-tabs>
+
+    <!-- 尺寸算料规则 -->
+    <el-dialog v-model="sizeRulesDialog" title="尺寸算料规则" :width="isMobile ? '94%' : '640px'">
+      <p class="form-tip" style="margin-top: 0">
+        在「按尺寸算料」里填好参数后点「存为规则」，之后在这里一键套用。
+      </p>
+      <div v-if="!sizeRules.length" class="m-empty">还没有规则，去「按尺寸算料」填一套参数试试</div>
+      <div class="size-rule" v-for="r in sizeRules" :key="r.id">
+        <div class="size-rule-main">
+          <div class="size-rule-name">{{ r.name }}</div>
+          <div class="size-rule-sub">
+            <el-tag size="small" effect="plain">{{ kindName(r.kind) }}</el-tag>
+            <span class="form-tip" style="margin: 0">{{ r.remark }}</span>
+          </div>
+        </div>
+        <div class="size-rule-actions">
+          <el-button size="small" type="primary" plain @click="applySizeRule(r)">套用</el-button>
+          <el-button size="small" type="danger" text @click="removeSizeRule(r)">删除</el-button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="sizeRulesDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 规则编辑弹窗 -->
     <el-dialog
@@ -202,7 +231,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import CalcSizePanel from './CalcSizePanel.vue'
 import MaterialListPanel from './MaterialListPanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type CalcRule, type PriceItem, type Quotation } from '../api'
+import { api, type CalcRule, type PriceItem, type Quotation, type SizeRule } from '../api'
+import { useSizeRulePreset } from '../composables/useSizeRulePreset'
+import { KINDS as CALC_KINDS, type CalcKind } from '../utils/calcSize'
 import { useIsMobile } from '../composables/useIsMobile'
 import { money } from '../utils/format'
 
@@ -213,6 +244,49 @@ const quotationId = ref<number | undefined>(undefined)
 const current = ref<{ project_name: string; client: string } | null>(null)
 const materials = ref<{ name: string; unit: string; qty: number; price: number; amount: number }[]>([])
 const loading = ref(false)
+
+function kindName(k: string) {
+  return CALC_KINDS.find((x) => x.key === k)?.name || k
+}
+
+const sizeRulesDialog = ref(false)
+const sizeRules = ref<SizeRule[]>([])
+const { pendingApply } = useSizeRulePreset()
+
+async function openSizeRules() {
+  sizeRulesDialog.value = true
+  try {
+    sizeRules.value = await api.sizeRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+function applySizeRule(r: SizeRule) {
+  let params: Record<string, unknown> = {}
+  try {
+    params = JSON.parse(r.params || '{}')
+  } catch {
+    params = {}
+  }
+  pendingApply.value = { kind: r.kind as CalcKind, params, name: r.name }
+  sizeRulesDialog.value = false
+  tab.value = 'size'
+}
+
+async function removeSizeRule(r: SizeRule) {
+  try {
+    await ElMessageBox.confirm(`删除规则「${r.name}」？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await api.deleteSizeRule(r.id)
+    sizeRules.value = await api.sizeRules()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
 
 const rulesDialog = ref(false)
 const formDialog = ref(false)
@@ -404,6 +478,52 @@ onMounted(loadQuotations)
     padding-bottom: 2px;
   }
 }
+.size-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px dashed #ebeef5;
+}
+
+.size-rule-main {
+  min-width: 0;
+}
+
+.size-rule-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.size-rule-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.size-rule-actions {
+  flex: none;
+}
+
+@media (max-width: 768px) {
+  .size-rule {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .size-rule-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .size-rule-actions .el-button {
+    flex: 1;
+    margin-left: 0;
+  }
+}
+
 .grp-block {
   margin-bottom: 12px;
 }

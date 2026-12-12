@@ -177,6 +177,15 @@ CREATE TABLE IF NOT EXISTS material_list_items (
 );
 CREATE INDEX IF NOT EXISTS idx_material_list_items ON material_list_items(list_id, sort_order);
 
+CREATE TABLE IF NOT EXISTS size_rules (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	name       TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	params     TEXT NOT NULL DEFAULT '',
+	remark     TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS calc_rooms (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	kind       TEXT NOT NULL,
