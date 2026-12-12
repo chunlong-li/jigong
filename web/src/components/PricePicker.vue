@@ -154,8 +154,12 @@
             <el-option v-for="cr in calcRules" :key="cr.id" :label="cr.name" :value="cr.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="尺寸">
-          <el-input v-model="draft.size" placeholder="可输入算式，如 5*6=30" @change="onSize" />
+        <el-form-item :label="isSizeRule ? '尺寸（必填）' : '尺寸'">
+          <el-input
+            v-model="draft.size"
+            :placeholder="isSizeRule ? '尺寸规则必填，如 3.2*2.8' : '可输入算式，如 5*6=30'"
+            @change="onSize"
+          />
         </el-form-item>
         <el-form-item label="单位">
           <el-input v-model="draft.unit" style="width: 140px" />
@@ -256,6 +260,7 @@ const kw = ref('')
 const catFilter = ref('')
 
 const ruleKey = ref<number | undefined>(undefined)
+const isSizeRule = computed(() => Number(ruleKey.value || 0) >= 100000)
 const draft = reactive<PickedRow>({
   name: '',
   room: '',
@@ -494,6 +499,10 @@ function manual() {
 
 function confirm() {
   draft.calc_rule_id = ruleKey.value ?? 0
+  if (draft.calc_rule_id >= 100000 && !(draft.size || '').trim()) {
+    ElMessage.warning('选了尺寸规则，必须填写尺寸（如 3.2*2.8）')
+    return
+  }
   if (!draft.name) {
     ElMessage.warning('请先选择项目')
     return

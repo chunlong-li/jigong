@@ -540,17 +540,6 @@ function matsForSizeRule(row: ItemRow, params: string, sizeKind: string) {
   const dims = parseDims(row.spec)
   if (dims.L > 0) p.L = dims.L
   if (dims.W > 0) p.W = dims.W
-  if (!dims.L && !dims.W && row.quantity > 0) {
-    // 只有面积：按规则里的长宽等比放大/缩小，使面积与行数量一致
-    const baseArea = (p.L || 0) * (p.W || 0)
-    if (baseArea > 0 && p.W > 0) {
-      const f = Math.sqrt(row.quantity / baseArea)
-      p.L = Number((p.L * f).toFixed(2))
-      p.W = Number((p.W * f).toFixed(2))
-    } else if (p.W <= 0) {
-      p.L = row.quantity
-    }
-  }
   const res = computeCalc(sizeKind as CalcKind, p)
   return res.mats.map((m) => ({ name: m.name, unit: m.unit, qty: m.qty, price: 0 }))
 }
@@ -909,6 +898,17 @@ async function save() {
   if (items.length === 0) {
     ElMessage.warning('请至少选择一条报价明细')
     return
+  }
+  // 选了「尺寸算料规则」的明细，必须填尺寸
+  for (const it of items) {
+    const { size } = splitRule(it.calc_rule_id)
+    if (size > 0) {
+      const dims = parseDims(it.spec)
+      if (!(dims.L > 0)) {
+        ElMessage.warning(`「${it.name}」选了尺寸规则，必须填写尺寸（如 3.2*2.8）`)
+        return
+      }
+    }
   }
   saving.value = true
   try {
