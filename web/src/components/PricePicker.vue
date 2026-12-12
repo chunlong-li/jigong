@@ -160,12 +160,8 @@
             <span class="form-tip" style="margin: 0" v-if="sizeMats.length">{{ sizeMats.length }} 种材料</span>
           </div>
         </el-form-item>
-        <el-form-item :label="isSizeRule ? '尺寸（必填）' : '尺寸'">
-          <el-input
-            v-model="draft.size"
-            :placeholder="isSizeRule ? '尺寸规则必填，如 3.2*2.8' : '可输入算式，如 5*6=30'"
-            @change="onSize"
-          />
+        <el-form-item label="尺寸">
+          <el-input v-model="draft.size" placeholder="可输入算式，如 5*6=30" @change="onSize" />
         </el-form-item>
         <el-form-item label="单位">
           <el-input v-model="draft.unit" style="width: 140px" />

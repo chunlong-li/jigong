@@ -117,15 +117,6 @@ export interface CalcRuleItem {
   loss_rate: number
 }
 
-export interface SizeRule {
-  id: number
-  name: string
-  kind: string
-  params: string
-  remark: string
-  created_at: string
-}
-
 export interface CalcRule {
   id: number
   name: string
@@ -440,11 +431,6 @@ export const api = {
   calcRooms: () => get<CalcRoom[]>('/api/calc-rooms'),
   createCalcRoom: (r: Partial<CalcRoom>) => post<CalcRoom>('/api/calc-rooms', r),
   deleteCalcRoom: (id: number) => del<{ status: string }>(`/api/calc-rooms/${id}`),
-
-  sizeRules: () => get<SizeRule[]>('/api/size-rules'),
-  createSizeRule: (r: Partial<SizeRule>) => post<SizeRule>('/api/size-rules', r),
-  updateSizeRule: (id: number, r: Partial<SizeRule>) => put<{ status: string }>(`/api/size-rules/${id}`, r),
-  deleteSizeRule: (id: number) => del<{ status: string }>(`/api/size-rules/${id}`),
 
   calcRules: () => get<CalcRule[]>('/api/calc-rules'),
   createCalcRule: (r: Partial<CalcRule>) => post<{ status: string; id: number }>('/api/calc-rules', r),

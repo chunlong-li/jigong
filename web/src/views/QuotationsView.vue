@@ -519,13 +519,11 @@ async function openMaterials() {
 
 const projects = ref<{ id: number; name: string }[]>([])
 const calcRules = ref<CalcRule[]>([])
-const sizeRules = ref<SizeRule[]>([])
 
 // 规则下拉：旧规则（系数）+ 新规则（按尺寸）
 const ruleOptions = computed(() => {
   const out: { id: number; name: string; builtin: boolean; kind: 'calc' | 'size'; sizeKind?: string; params?: string }[] = []
   for (const r of calcRules.value) out.push({ id: r.id, name: r.name, builtin: r.builtin, kind: 'calc' })
-  for (const r of sizeRules.value) out.push({ id: r.id + 100000, name: `尺寸：${r.name}`, builtin: false, kind: 'size', sizeKind: r.kind, params: r.params })
   return out
 })
 
@@ -546,35 +544,21 @@ function matsForSizeRule(row: ItemRow, params: string, sizeKind: string) {
   return res.mats.map((m) => ({ name: m.name, unit: m.unit, qty: m.qty, price: 0 }))
 }
 
-const SIZE_RULE_OFFSET = 100000
-
 function splitRule(v: number) {
-  const id = Number(v || 0)
-  if (id >= SIZE_RULE_OFFSET) return { calc: 0, size: id - SIZE_RULE_OFFSET }
-  return { calc: id, size: 0 }
+  return { calc: Number(v || 0), size: 0 }
 }
 
-/** 保存前：拆规则 id；有尺寸算料的行，按当前尺寸重算材料 */
+/** 保存前：有尺寸算料的行，按当前尺寸重算材料 */
 function prepareItems() {
   for (const it of form.items) {
-    const { calc, size } = splitRule(it.calc_rule_id)
+    const { calc } = splitRule(it.calc_rule_id)
     it.calc_rule_id = calc
-    it.size_rule_id = size
+    it.size_rule_id = 0
     if (it.size_kind && it.size_params) {
       try {
-        const mats = matsForSizeRule(it, it.size_params, it.size_kind)
-        it.size_mats = JSON.stringify(mats)
+        it.size_mats = JSON.stringify(matsForSizeRule(it, it.size_params, it.size_kind))
       } catch {
         it.size_mats = it.size_mats || ''
-      }
-    } else if (size > 0) {
-      const rule = sizeRules.value.find((r) => r.id === size)
-      if (rule) {
-        try {
-          it.size_mats = JSON.stringify(matsForSizeRule(it, rule.params, rule.kind))
-        } catch {
-          it.size_mats = ''
-        }
       }
     } else {
       it.size_mats = ''
@@ -765,13 +749,12 @@ function onContractTypeChange() {
 
 async function loadPrices() {
   try {
-    ;[materialPrices.value, laborPrices.value, projects.value, workers.value, calcRules.value, sizeRules.value] = await Promise.all([
+    ;[materialPrices.value, laborPrices.value, projects.value, workers.value, calcRules.value] = await Promise.all([
       api.priceItems('material'),
       api.priceItems('labor'),
       api.projects(),
       api.workers(),
       api.calcRules(),
-      api.sizeRules(),
     ])
   } catch {
     /* ignore */
@@ -916,8 +899,7 @@ async function save() {
   }
   // 做了「按尺寸算料」的明细，必须填尺寸
   for (const it of items) {
-    const { size } = splitRule(it.calc_rule_id)
-    if ((it.size_kind && it.size_params) || size > 0) {
+    if (it.size_kind && it.size_params) {
       const dims = parseDims(it.spec)
       if (!(dims.L > 0)) {
         ElMessage.warning(`「${it.name}」按尺寸算过料，必须填写尺寸（如 3.2*2.8）`)
