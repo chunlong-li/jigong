@@ -93,6 +93,23 @@
           </el-form-item>
         </template>
 
+        <template v-else-if="kind === 'keel'">
+          <el-form-item label="墙长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
+          <el-form-item label="高度 H(m)"><CalcInput v-model="p.H" /></el-form-item>
+          <el-form-item label="龙骨间距(m)">
+            <CalcInput v-model="p.spacing" />
+            <span class="form-tip" style="margin-left: 8px">40cm 填 0.4，30cm 填 0.3</span>
+          </el-form-item>
+          <el-form-item label="单根料长(m)">
+            <CalcInput v-model="p.stock" />
+            <span class="form-tip" style="margin-left: 8px">轻钢龙骨一般 3 米</span>
+          </el-form-item>
+          <el-form-item label="接头重叠(m)">
+            <CalcInput v-model="p.overlap" />
+            <span class="form-tip" style="margin-left: 8px">接长时两根重叠部分，一般 0.2</span>
+          </el-form-item>
+        </template>
+
         <template v-else-if="kind === 'layout'">
           <el-form-item label="长 L(m)"><CalcInput v-model="p.L" /></el-form-item>
           <el-form-item label="宽 W(m)"><CalcInput v-model="p.W" /></el-form-item>
@@ -153,6 +170,18 @@
         <b class="money pos">{{ result.qty }} {{ result.unit }}</b>
         <span class="form-tip">{{ result.note }}</span>
       </div>
+      <div v-if="result.cutPlan && result.cutPlan.length" class="cut-plan">
+        <div class="cut-plan-head">
+          <span>每根 {{ p.stock }}m 料怎么切</span>
+          <span class="form-tip">共 {{ result.cutPlan.length }} 根</span>
+        </div>
+        <div class="cut-bar" v-for="(bar, i) in result.cutPlan" :key="i">
+          <span class="cut-no">#{{ i + 1 }}</span>
+          <span class="cut-segs">{{ bar.map((v) => v.toFixed(2)).join(' + ') }}</span>
+          <span class="cut-rest">余 {{ (p.stock - bar.reduce((a, b) => a + b, 0)).toFixed(2) }}m</span>
+        </div>
+      </div>
+
       <el-table :data="result.mats" size="small" border style="margin-top: 10px">
         <el-table-column prop="name" label="材料" min-width="220" />
         <el-table-column label="数量" width="110" align="right">
@@ -261,6 +290,7 @@ function switchKind(k: CalcKind) {
   if (k === 'cab') Object.assign(p, { D: 0.6, mid: 0, shelf: 2, door: 2, drawer: 0, back: 1 })
   if (k === 'perimeter') Object.assign(p, { pieceLen: 3, matName: '阴阳角条' })
   if (k === 'layout') Object.assign(p, { panelSpec: '300*600', panelDir: 'long', panelRound: 'whole', matName: '300*600铝扣板' })
+  if (k === 'keel') Object.assign(p, { spacing: 0.4, stock: 3, overlap: 0.2 })
 }
 
 async function loadRooms() {
@@ -374,6 +404,50 @@ onMounted(async () => {
     font-size: 13px;
   }
 }
+.cut-plan {
+  margin-top: 10px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.cut-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.cut-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px dashed #f0f2f5;
+  font-size: 13px;
+}
+
+.cut-no {
+  color: #909399;
+  width: 34px;
+  flex: none;
+}
+
+.cut-segs {
+  flex: 1;
+  font-family: var(--num, monospace);
+  color: #303133;
+}
+
+.cut-rest {
+  color: #909399;
+  font-size: 12px;
+  flex: none;
+}
+
 .res-line {
   display: flex;
   align-items: baseline;

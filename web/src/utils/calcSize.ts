@@ -1,13 +1,15 @@
 // 按房间尺寸算料（参考木工报价 App 的参数化算法）
 // 公式说明：板材 1.22×2.44=2.976㎡/张；龙骨按 4m/根；损耗用倍数 k=1+损耗%
 
-export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter' | 'layout'
+export type CalcKind = 'wall' | 'ceil' | 'mu' | 'edge' | 'eyelid' | 'alu' | 'cab' | 'perimeter' | 'layout' | 'keel'
 
 export interface CalcResult {
   qty: number
   unit: string
   mats: { name: string; qty: number; unit: string }[]
   note: string
+  /** 龙骨排料等：每根料的切割方案 */
+  cutPlan?: number[][]
 }
 
 export const DEFAULT_SHEET_AREA = 1.22 * 2.44 // 2.976 ㎡/张
@@ -47,6 +49,7 @@ export const KINDS: { key: CalcKind; name: string; unit: string }[] = [
   { key: 'cab', name: '柜子（投影面积）', unit: '㎡' },
   { key: 'perimeter', name: '按周长（边角/线条）', unit: '米' },
   { key: 'layout', name: '按排版（扣板/板材）', unit: '㎡' },
+  { key: 'keel', name: '龙骨排料（3米料）', unit: '根' },
 ]
 
 export interface CalcParams {
@@ -72,6 +75,9 @@ export interface CalcParams {
   panelSpec: string
   panelDir: 'long' | 'cross'
   panelRound: 'whole' | 'half'
+  spacing: number
+  stock: number
+  overlap: number
   D: number
   mid: number
   shelf: number
@@ -103,6 +109,9 @@ export const DEFAULT_PARAMS: CalcParams = {
   panelSpec: '300*600',
   panelDir: 'long',
   panelRound: 'whole',
+  spacing: 0.4,
+  stock: 3,
+  overlap: 0.2,
   D: 0.6,
   mid: 0,
   shelf: 2,
@@ -301,6 +310,76 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       unit: '㎡',
       mats: [{ name, qty: pieces, unit: '片' }],
       note: `(L÷${a})×(W÷${b}) = ${cols}×${rows} = ${base} 片，含损耗后 ${pieces} 片`,
+    }
+  }
+
+  if (kind === 'keel') {
+    const L = +p.L || 0
+    const H = +p.H || 0
+    const spacing = Math.max(0.1, +p.spacing || 0.4)
+    const stock = Math.max(0.5, +p.stock || 3)
+    const overlap = Math.max(0, +p.overlap || 0)
+
+    // 每个立骨位要切的段：整根尽量用 3 米，接长时余段加上重叠
+    const segmentsOf = (h: number) => {
+      const out: number[] = []
+      let need = h * k
+      let guard = 0
+      while (need > 1e-6 && guard++ < 50) {
+        const take = Math.min(stock, need)
+        out.push(Number(take.toFixed(3)))
+        need -= take
+        if (need > 1e-6) need += overlap
+      }
+      return out
+    }
+
+    const lines = H > 0 && L > 0 ? Math.max(1, Math.ceil(L / spacing) + 1) : 0
+    const perLine = lines > 0 ? segmentsOf(H) : []
+    const allSegs: number[] = []
+    for (let i = 0; i < lines; i++) allSegs.push(...perLine)
+
+    // 一维装箱：长的先放（FFD），装不下的开新料
+    const bars: number[][] = []
+    const sorted = allSegs.slice().sort((a, b) => b - a)
+    for (const seg of sorted) {
+      if (seg > stock + 1e-6) {
+        // 单段超过料长：按整根计（理论上不会发生，因为上面按 stock 切）
+        bars.push([seg])
+        continue
+      }
+      let placed = false
+      for (const bar of bars) {
+        const used = bar.reduce((a, b) => a + b, 0)
+        if (used + seg <= stock + 1e-6) {
+          bar.push(seg)
+          placed = true
+          break
+        }
+      }
+      if (!placed) bars.push([seg])
+    }
+    // 每根料内的段从长到短排序，方便锯
+    for (const bar of bars) bar.sort((a, b) => b - a)
+
+    const totalLen = allSegs.reduce((a, b) => a + b, 0)
+    const usedLen = bars.length * stock
+    const wasteLen = usedLen - totalLen
+    const usage = usedLen > 0 ? (totalLen / usedLen) * 100 : 0
+
+    const detail = bars
+      .map((bar, i) => {
+        const used = bar.reduce((a, b) => a + b, 0)
+        return `${i + 1}. ${bar.map((v) => v.toFixed(2)).join(' + ')} = ${used.toFixed(2)}m（余 ${(stock - used).toFixed(2)}m）`
+      })
+      .join('；')
+
+    return {
+      qty: bars.length,
+      unit: '根',
+      mats: [{ name: `龙骨 ${stock}m`, qty: bars.length, unit: '根' }],
+      note: `${lines} 根立骨 × 每根 ${perLine.length} 段 = ${allSegs.length} 段 / ${totalLen.toFixed(2)}m；共需 ${bars.length} 根 ${stock}m，利用率 ${usage.toFixed(1)}%`,
+      cutPlan: bars.map((b) => b.map((v) => Number(v.toFixed(2)))),
     }
   }
 
