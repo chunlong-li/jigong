@@ -36,16 +36,16 @@
               <el-radio-button :value="2">双面</el-radio-button>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="封板材质">
+          <el-form-item label="封板层数">
+            <el-radio-group v-model="p.layers">
+              <el-radio-button :value="1">单层</el-radio-button>
+              <el-radio-button :value="2">双层（石膏板+9厘板）</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="单层材质" v-if="p.layers === 1">
             <el-radio-group v-model="p.cover">
               <el-radio-button value="gypsum">石膏板</el-radio-button>
               <el-radio-button value="ply">9厘板</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="石膏层数" v-if="p.cover === 'gypsum'">
-            <el-radio-group v-model="p.layers">
-              <el-radio-button :value="1">单层</el-radio-button>
-              <el-radio-button :value="2">双层</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </template>
@@ -289,6 +289,7 @@ function kindName(k: string) {
 function switchKind(k: CalcKind) {
   kind.value = k
   Object.assign(p, { ...DEFAULT_PARAMS })
+  if (k === 'wall') Object.assign(p, { js: 0.4, faces: 2, cover: 'gypsum', layers: 1 })
   if (k === 'ceil') Object.assign(p, { ms: 1, cs: 0.4, ds: 1, layers: 2 })
   if (k === 'mu') Object.assign(p, { ms: 0.8, cs: 0.3, layers: 2 })
   if (k === 'edge') Object.assign(p, { js: 0.4, gsH: 3, gsW: 1 })

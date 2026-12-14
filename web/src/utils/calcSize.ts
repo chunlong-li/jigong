@@ -144,8 +144,9 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
     const faces = +p.faces || 2
     const layers = Math.max(1, +p.layers || 1)
     const boardArea = area * faces
-    const gypArea = p.cover === 'gypsum' ? boardArea * layers : 0
-    const plyArea = p.cover === 'gypsum' ? 0 : boardArea
+    // 双层 = 一层石膏板 + 一层 9厘板（每面各一层）；单层按所选材质
+    const gypArea = layers === 2 ? boardArea : p.cover === 'gypsum' ? boardArea : 0
+    const plyArea = layers === 2 ? boardArea : p.cover === 'ply' ? boardArea : 0
     const frameLen = topBottom + cross + vLen
     const frameN = Math.ceil(frameLen / 3)
     const mats = [
@@ -161,7 +162,9 @@ function computeCore(kind: CalcKind, p: CalcParams, sheetArea: number): CalcResu
       qty: round(area),
       unit: '㎡',
       mats,
-      note: `长${L}×高${H}·竖骨${Math.round(s * 1000)}·${faces === 2 ? '双面' : '单面'}·${p.cover === 'gypsum' ? '石膏板' : '9厘板'}`,
+      note: `长${L}×高${H}·竖骨${Math.round(s * 1000)}·${faces === 2 ? '双面' : '单面'}·${
+        layers === 2 ? '石膏板+9厘板' : p.cover === 'gypsum' ? '石膏板' : '9厘板'
+      }`,
     }
   }
 
