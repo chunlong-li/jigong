@@ -25,7 +25,7 @@ echo "==> 2/5 编译 $ARCH 二进制"
   CGO_ENABLED=0 GOOS=linux GOARCH=$GOARCH GOPROXY=https://goproxy.cn,direct GOFLAGS=-mod=mod \
   go build -trimpath -ldflags "-s -w -X main.Version=$VER" -o "$STAGE/jigong" . )
 
-echo "==> 3/5 组装运行目录（app.tgz）"
+echo "==> 3/5 组装运行目录（app/）"
 rm -rf "$STAGE/app" && mkdir -p "$STAGE/app/ui/images"
 cp "$STAGE/jigong" "$STAGE/app/jigong"; chmod 755 "$STAGE/app/jigong"
 cp -r web/dist "$STAGE/app/web"
@@ -94,13 +94,11 @@ make(256).save(os.path.join(rootdir, 'ICON_256.PNG'))
 print('  icons ok')
 PY
 
-echo "==> 5/5 打包 .fpk"
-rm -rf "$PKG" && mkdir -p "$PKG/cmd" "$PKG/config" "$PKG/wizard"
-mv "$STAGE/app" "$STAGE/app.tgz-src"
-tar -czf "$PKG/app.tgz" -C "$STAGE/app.tgz-src" jigong web ui
-CHECK=$(md5sum "$PKG/app.tgz" | awk '{print $1}')
+echo "==> 5/5 用 fnpack 打包并签名"
+# fnpack 要求源码目录结构：app/ 下放运行文件，旁边是 manifest/cmd/config/wizard/图标
+rm -rf "$PKG" && mkdir -p "$PKG" "$PKG/cmd" "$PKG/config" "$PKG/wizard"
+mv "$STAGE/app" "$PKG/app"
 cp "$STAGE/ICON.PNG" "$STAGE/ICON_256.PNG" "$PKG/"
-rm -f "$STAGE/app.tgz-src/ICON.PNG" "$STAGE/app.tgz-src/ICON_256.PNG"
 
 cat > "$PKG/config/privilege" <<'EOF'
 {
@@ -212,7 +210,7 @@ cat > "$PKG/manifest" <<EOF
 appname               = jigong
 version               = $VER
 display_name          = 记工
-desc                  = 工地记工与结算：记工（一天/半天/加班）、进料登记、价格明细、报价单与结算单（Excel 导出）。纯本地部署，数据只存在您自己的 NAS 上。
+desc                  = 工地记工与结算：记工\uFF08一天/半天/加班\uFF09、进料登记、价格明细、报价单与结算单\uFF08Excel 导出\uFF09。纯本地部署，数据只存在您自己的 NAS 上。
 platform              = $PLATFORM
 source                = thirdparty
 maintainer            = 东坑木作小李
@@ -224,13 +222,25 @@ ctl_stop              = true
 checkport             = false
 desktop_uidir         = ui
 desktop_applaunchname = jigong.Application
-checksum              = $CHECK
 EOF
 
 mkdir -p "$OUT"
 FPK="$OUT/jigong-v$VER-$ARCH-fnos.fpk"
-( cd "$PKG" && tar -czf "$FPK" . )
-chmod 644 "$FPK"
-rm -rf "$STAGE"
-echo "==> 完成：$FPK"
-ls -lh "$FPK"
+if command -v fnpack >/dev/null 2>&1 && [ "$(fnpack cert status 2>/dev/null | grep -c ready)" -ge 1 ]; then
+  ( cd "$PKG/.." && fnpack build -d "$PKG" 2>&1 | tail -6 )
+else
+  echo "!! 没有 fnpack 或没有证书，无法签名"
+fi
+
+BUILT=$(ls -t "$PKG"/*.fpk "$PKG"/../*.fpk 2>/dev/null | head -1)
+if [ -n "$BUILT" ]; then
+  mv -f "$BUILT" "$FPK"
+  if tar tzf "$FPK" 2>/dev/null | grep -q META-INF; then echo "==> 签名：已签"; else echo "==> 警告：未签名（无 META-INF）"; fi
+  chmod 644 "$FPK"
+  rm -rf "$STAGE"
+  echo "==> 完成：$FPK"
+  ls -lh "$FPK"
+else
+  echo "!! fnpack 没有产出 fpk"
+  exit 1
+fi
