@@ -461,7 +461,7 @@ func (s *Server) acceptQuotation(w http.ResponseWriter, r *http.Request) {
 		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, customer_id, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 		name, address, client, contact, round2(q.Total), time.Now().Format("2006-01-02"), "active", ct,
-		"由报价单 "+q.QuoteNo+" 接单生成", nullableID(q.CustomerID), t, t).Scan(&pid); err != nil {
+		"由报价单 "+q.QuoteNo+" 接单生成", q.CustomerID, t, t).Scan(&pid); err != nil {
 		fail(w, 500, err.Error())
 		return
 	}

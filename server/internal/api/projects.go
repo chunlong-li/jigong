@@ -81,7 +81,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		(name, site_address, client, contact, contract_amount, start_date, status, contract_type, remark, customer_id, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
 		p.Name, p.SiteAddress, p.Client, p.Contact, round2(p.ContractAmount),
-		p.StartDate, p.Status, p.ContractType, p.Remark, nullableID(p.CustomerID), t, t).Scan(&p.ID)
+		p.StartDate, p.Status, p.ContractType, p.Remark, p.CustomerID, t, t).Scan(&p.ID)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return

@@ -159,8 +159,28 @@ chmod 755 "$PKG/cmd/install_init"
 
 cat > "$PKG/cmd/config_callback" <<'EOF'
 #!/bin/bash
-[ -n "${wizard_port:-}" ] && echo "wizard_port=${wizard_port}" > "${TRIM_PKGETC}/config.env"
-exit 0
+set -e
+PORT="${wizard_port:-}"
+case "$PORT" in
+  ''|*[!0-9]*) echo "端口必须是数字" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"; exit 1 ;;
+esac
+if [ "$PORT" -lt 1024 ] || [ "$PORT" -gt 65535 ]; then
+  echo "端口必须是 1024-65535" > "${TRIM_TEMP_LOGFILE:-/dev/stderr}"; exit 1
+fi
+mkdir -p "${TRIM_PKGETC}"
+CONF="${TRIM_PKGETC}/config.env"
+TMP="${CONF}.new"
+: > "$TMP"
+if [ -r "$CONF" ]; then
+  grep -v '^wizard_port=' "$CONF" >> "$TMP" || true
+fi
+printf 'wizard_port=%s\n' "$PORT" >> "$TMP"
+mv "$TMP" "$CONF"
+chmod 644 "$CONF"
+"$(dirname "$0")/main" stop >/dev/null 2>&1 || true
+sleep 1
+"$(dirname "$0")/main" start
+exit $?
 EOF
 chmod 755 "$PKG/cmd/config_callback"
 
@@ -210,7 +230,7 @@ cat > "$PKG/manifest" <<EOF
 appname               = jigong
 version               = $VER
 display_name          = 记工
-desc                  = 工地记工与结算：记工\uFF08一天/半天/加班\uFF09、进料登记、价格明细、报价单与结算单\uFF08Excel 导出\uFF09。纯本地部署，数据只存在您自己的 NAS 上。
+desc                  = 工地记工与结算：记工（一天/半天/加班）、进料登记、价格明细、报价单与结算单（Excel 导出）。纯本地部署，数据只存在您自己的 NAS 上。
 platform              = $PLATFORM
 source                = thirdparty
 maintainer            = 东坑木作小李
