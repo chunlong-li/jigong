@@ -97,7 +97,7 @@
     </div>
 
     <!-- 记工 -->
-    <el-dialog v-model="dialog" title="记工" width="600px">
+    <el-dialog v-model="dialog" :title="editId ? '修改记工' : '记工'" width="600px">
       <el-form :model="form" label-width="96px">
         <el-form-item label="工地" required>
           <el-select v-model="form.project_id" style="width: 100%" placeholder="选择工地">
@@ -185,9 +185,12 @@
         </el-form-item>
       </el-form>
 
-      <el-alert type="info" :closable="false" show-icon>
+      <el-alert v-if="!editId" type="info" :closable="false" show-icon>
         将写入 <b>{{ form.worker_ids.length }}</b> 名工人 × <b>{{ form.dates.length }}</b> 天 =
         <b>{{ form.worker_ids.length * form.dates.length }}</b> 条记录
+      </el-alert>
+      <el-alert v-else type="warning" :closable="false" show-icon>
+        正在修改一条记工记录（工人 / 日期只能各一条）
       </el-alert>
 
       <template #footer>
@@ -238,8 +241,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="" width="70" align="center">
+        <el-table-column label="" width="120" align="center">
           <template #default="{ row }">
+            <el-button link type="primary" :disabled="!!row.settled_at" @click="editRecord(row)">修改</el-button>
             <el-button link type="danger" @click="removeRecord(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -298,6 +302,8 @@ const range = ref<[string, string] | null>(null)
 const filter = reactive({ project_id: '', worker_id: '' })
 const groupBy = ref<'project' | 'month'>('project')
 
+const editId = ref<number | null>(null)
+
 const form = reactive({
   project_id: undefined as number | undefined,
   worker_ids: [] as number[],
@@ -340,6 +346,7 @@ async function load() {
 }
 
 function openCreate() {
+  editId.value = null
   Object.assign(form, {
     project_id: filter.project_id ? Number(filter.project_id) : (projects.value[0]?.id ?? undefined),
     worker_ids: filter.worker_id ? [Number(filter.worker_id)] : [],
@@ -387,6 +394,32 @@ async function save() {
     if (dayType === 'overtime') {
       if (form.overtime_mode === 'full') dayType = 'full'
       else if (form.overtime_mode === 'half') dayType = 'half'
+    }
+    if (editId.value) {
+      if (form.worker_ids.length !== 1 || form.dates.length !== 1) {
+        ElMessage.warning('修改时工人和日期各只能一个')
+        saving.value = false
+        return
+      }
+      const qty = form.mode === 'day'
+        ? (dayType === 'overtime' && form.overtime_mode === 'hours' ? form.hours : form.quantity)
+        : form.quantity
+      await api.updateWorkLog(editId.value, {
+        project_id: form.project_id,
+        worker_id: form.worker_ids[0],
+        work_date: form.dates[0],
+        mode: form.mode,
+        day_type: dayType,
+        quantity: qty,
+        unit_price: form.unit_price,
+        content: form.content,
+      })
+      ElMessage.success('已修改')
+      dialog.value = false
+      editId.value = null
+      await reloadView()
+      await load()
+      return
     }
     const res = await api.batchWorkLogs({
       project_id: form.project_id,
@@ -521,6 +554,23 @@ function typeText(r: WorkLog): string {
 function unitText(r: WorkLog): string {
   if (r.mode === 'day') return r.day_type === 'overtime' ? '小时' : '天'
   return r.mode === 'hour' ? '小时' : '件'
+}
+
+function editRecord(r: WorkLog) {
+  editId.value = r.id
+  Object.assign(form, {
+    project_id: r.project_id,
+    worker_ids: [r.worker_id],
+    mode: r.mode as WorkMode,
+    day_type: r.day_type || 'full',
+    overtime_mode: r.day_type === 'overtime' ? 'hours' : 'hours',
+    quantity: r.mode === 'day' && r.day_type !== 'overtime' ? r.quantity : r.quantity,
+    hours: r.day_type === 'overtime' ? r.quantity : 2,
+    unit_price: r.unit_price,
+    dates: [r.work_date],
+    content: r.content || '',
+  })
+  dialog.value = true
 }
 
 async function removeRecord(r: WorkLog) {

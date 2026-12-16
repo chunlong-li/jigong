@@ -138,9 +138,9 @@ func (s *Server) updateWorkLog(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, msg)
 		return
 	}
-	res, err := s.db.Exec(`UPDATE worklogs SET project_id=?, worker_id=?, work_date=?, mode=?,
+	res, err := s.db.Exec(`UPDATE worklogs SET project_id=?, worker_id=?, work_date=?, mode=?, day_type=?,
 		quantity=?, unit_price=?, amount=?, content=?, remark=? WHERE id=?`,
-		x.ProjectID, x.WorkerID, x.WorkDate, x.Mode, x.Quantity, x.UnitPrice, x.Amount,
+		x.ProjectID, x.WorkerID, x.WorkDate, x.Mode, x.DayType, x.Quantity, x.UnitPrice, x.Amount,
 		x.Content, x.Remark, id)
 	if err != nil {
 		fail(w, 500, err.Error())
