@@ -249,7 +249,10 @@ FPK="$OUT/jigong-v$VER-$ARCH-fnos.fpk"
 if command -v fnpack >/dev/null 2>&1 && [ "$(fnpack cert status 2>/dev/null | grep -c ready)" -ge 1 ]; then
   ( cd "$PKG/.." && fnpack build -d "$PKG" 2>&1 | tail -6 )
 else
-  echo "!! 没有 fnpack 或没有证书，无法签名"
+  # CI 没有开发者证书：退回普通 tar 打包（不带签名）
+  echo "==> 没有 fnpack 证书，改用 tar 打未签名 fpk"
+  ( cd "$PKG" && tar -czf "$PKG/../jigong.fpk" . )
+  echo "==> 提示：这是未签名包，仅用于发布 GitHub 附件；商店用的签名包在本机用开发者证书打"
 fi
 
 BUILT=$(ls -t "$PKG"/*.fpk "$PKG"/../*.fpk 2>/dev/null | head -1)
