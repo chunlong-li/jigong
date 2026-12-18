@@ -7,6 +7,8 @@
       <el-button @click="createBook">新建</el-button>
       <el-button :disabled="!currentId" @click="renameBook">改名</el-button>
       <el-button :disabled="!currentId" @click="removeBook">删除</el-button>
+      <el-button :disabled="!currentId" @click="openTemplates">套用模板</el-button>
+      <el-button :disabled="!currentId || !book.rows.length" @click="openSaveTemplate">存为模板</el-button>
       <el-button :disabled="!currentId" @click="exportXlsx">导出 Excel</el-button>
       <el-button :disabled="!undoStack.length" @click="doUndo">撤销</el-button>
       <el-button :disabled="!redoStack.length" @click="doRedo">重做</el-button>
@@ -146,13 +148,74 @@
       </div>
     </template>
     <div v-else class="cb-empty">还没有计算簿，点「新建」开始</div>
+
+    <!-- 套用模板 / 导入 -->
+    <el-dialog v-model="tplDialog" title="套用消耗量模板" :width="isMobile ? '94%' : '760px'" top="6vh">
+      <p class="form-tip" style="margin-top: 0">
+        按每 1 {{ tplUnit }} 的用量换算。内置的是<strong>现场经验参考值（非官方定额）</strong>，也可保存自己的模板或导入 CSV/Excel。
+      </p>
+      <div class="cb-tpl-list">
+        <div class="cb-tpl" v-for="t in templates" :key="t.id">
+          <div class="cb-tpl-main">
+            <div class="cb-tpl-name">
+              {{ t.name }}
+              <el-tag v-if="t.kind === 'builtin'" size="small" effect="plain">参考值</el-tag>
+              <el-tag v-else size="small" type="success" effect="plain">我的</el-tag>
+              <span class="form-tip" style="margin: 0">每 1 {{ t.unit }}</span>
+            </div>
+            <div class="cb-tpl-items">
+              <span v-for="(it, i) in t.items" :key="i">{{ it.name }} {{ it.per }}{{ it.unit }}</span>
+            </div>
+          </div>
+          <div class="cb-tpl-actions">
+            <el-button size="small" type="primary" plain @click="applyTemplate(t)">套用</el-button>
+            <el-button v-if="t.kind !== 'builtin'" size="small" type="danger" text @click="removeTemplate(t)">删</el-button>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="openImport">导入 CSV/Excel</el-button>
+        <el-button @click="tplDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="saveTplDialog" title="把当前明细存为模板" :width="isMobile ? '94%' : '520px'">
+      <el-form label-width="110px" :label-position="isMobile ? 'top' : 'right'">
+        <el-form-item label="模板名称"><el-input v-model="tplForm.name" placeholder="如 我家吊顶消耗" /></el-form-item>
+        <el-form-item label="计量单位"><el-input v-model="tplForm.unit" placeholder="㎡ / m / 项" /></el-form-item>
+        <el-form-item label="对应工程量">
+          <el-input v-model="tplForm.base" placeholder="这套用量对应多少（如 8.96）" />
+          <div class="form-tip">按当前明细的合计数量折算成每 1 单位用量（按单位分组时取第一个单位）</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="saveTplDialog = false">取消</el-button>
+        <el-button type="primary" @click="saveAsTemplate">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="importDialog" title="导入消耗量表（CSV / Excel）" :width="isMobile ? '94%' : '520px'">
+      <el-form label-width="110px" :label-position="isMobile ? 'top' : 'right'">
+        <el-form-item label="文件">
+          <input type="file" accept=".csv,.xlsx,.xls" @change="onFilePick" />
+          <div class="form-tip">表头需要包含：名称（项目/材料）、单位、用量；用量会除以下面的工程量</div>
+        </el-form-item>
+        <el-form-item label="模板名称"><el-input v-model="importForm.name" placeholder="如 湖北2020定额-吊顶" /></el-form-item>
+        <el-form-item label="计量单位"><el-input v-model="importForm.unit" placeholder="㎡" /></el-form-item>
+        <el-form-item label="表里的工程量"><el-input v-model="importForm.base" placeholder="表里用量是按多少算的（如 100）" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="importDialog = false">取消</el-button>
+        <el-button type="primary" :loading="importing" @click="doImport">导入</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type CalcBook } from '../api'
+import { api, type CalcBook, type CalcTemplate } from '../api'
 import { evalFormula, evalVars } from '../utils/formula'
 import { money } from '../utils/format'
 import { useIsMobile } from '../composables/useIsMobile'
@@ -172,6 +235,15 @@ const uid = (() => {
 })()
 
 const isMobile = useIsMobile()
+const tplDialog = ref(false)
+const saveTplDialog = ref(false)
+const importDialog = ref(false)
+const importing = ref(false)
+const templates = ref<CalcTemplate[]>([])
+const tplForm = reactive({ name: '', unit: '㎡', base: '' })
+const importForm = reactive({ name: '', unit: '㎡', base: '1' })
+let importFile: File | null = null
+
 const books = ref<CalcBook[]>([])
 const currentId = ref<number | null>(null)
 const saveText = ref('')
@@ -403,6 +475,162 @@ function exportXlsx() {
   window.open(api.calcBookXlsx(currentId.value), '_blank')
 }
 
+async function loadTemplates() {
+  try {
+    templates.value = await api.calcTemplates()
+  } catch {
+    templates.value = []
+  }
+}
+
+async function openTemplates() {
+  await loadTemplates()
+  tplDialog.value = true
+}
+
+function openImport() {
+  tplDialog.value = false
+  importForm.name = ''
+  importForm.unit = '㎡'
+  importForm.base = '1'
+  importFile = null
+  importDialog.value = true
+}
+
+function onFilePick(e: Event) {
+  const f = (e.target as HTMLInputElement).files?.[0]
+  importFile = f || null
+  if (f && !importForm.name) importForm.name = f.name.replace(/\.(csv|xlsx|xls)$/i, '')
+}
+
+async function doImport() {
+  if (!importFile) {
+    ElMessage.warning('请先选择文件')
+    return
+  }
+  importing.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', importFile)
+    fd.append('name', importForm.name)
+    fd.append('unit', importForm.unit)
+    fd.append('base', importForm.base || '1')
+    const t = await api.importCalcTemplate(fd)
+    ElMessage.success(`已导入模板「${t.name}」，${t.items.length} 项`)
+    importDialog.value = false
+    await loadTemplates()
+    tplDialog.value = true
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    importing.value = false
+  }
+}
+
+function openSaveTemplate() {
+  tplForm.name = book.name + ' 消耗'
+  tplForm.unit = '㎡'
+  tplForm.base = ''
+  saveTplDialog.value = true
+}
+
+/** 把当前明细存为模板：按给定工程量折算成每 1 单位用量 */
+function saveAsTemplate() {
+  const base = Number(tplForm.base || 0)
+  if (!tplForm.name.trim()) {
+    ElMessage.warning('请填模板名称')
+    return
+  }
+  if (!(base > 0)) {
+    ElMessage.warning('请填对应工程量（大于 0）')
+    return
+  }
+  const items = book.rows
+    .filter((r) => r.name.trim() && rowQty(r) > 0)
+    .map((r) => ({
+      name: r.name.trim(),
+      unit: r.unit.trim(),
+      per: Number((rowQty(r) / base).toFixed(4)),
+      memo: r.memo || '',
+    }))
+  if (!items.length) {
+    ElMessage.warning('当前明细里没有可保存的行')
+    return
+  }
+  ;(async () => {
+    try {
+      await api.createCalcTemplate({ name: tplForm.name.trim(), unit: tplForm.unit, items })
+      ElMessage.success('已存为模板')
+      saveTplDialog.value = false
+      await loadTemplates()
+    } catch (e: any) {
+      ElMessage.error(e.message)
+    }
+  })()
+}
+
+function applyTemplate(t: CalcTemplate) {
+  const base = Number(tplForm.base || 0)
+  tplDialog.value = false
+  ;(async () => {
+    let qty = 0
+    try {
+      const r = await ElMessageBox.prompt(`输入本次工程量（${t.unit}）`, `套用「${t.name}」`, {
+        inputValue: book.rows.length ? '' : '',
+        inputPlaceholder: '如 8.96',
+      })
+      qty = Number((r.value || '').trim())
+    } catch {
+      return
+    }
+    if (!(qty > 0)) {
+      ElMessage.warning('工程量必须大于 0')
+      return
+    }
+    // 尝试用价格明细里的同名材料自动带出单价
+    let prices: { name: string; price: number; price_area?: number }[] = []
+    try {
+      const ps = await api.priceItems('material')
+      prices = ps.map((x: any) => ({ name: x.name, price: Number(x.price || 0) || Number(x.price_area || 0), price_area: x.price_area }))
+    } catch {
+      prices = []
+    }
+    const priceOf = (name: string) => {
+      const hit = prices.find((p) => p.name === name) || prices.find((p) => p.name.includes(name) || name.includes(p.name))
+      return hit ? hit.price : 0
+    }
+    for (const it of t.items) {
+      book.rows.push(
+        toRow({
+          part: t.name,
+          name: it.name,
+          formula: `${qty}*${it.per}`,
+          unit: it.unit,
+          price: priceOf(it.name),
+          memo: '',
+        }),
+      )
+    }
+    touch()
+    ElMessage.success(`已套用「${t.name}」，新增 ${t.items.length} 行`)
+  })()
+  void base
+}
+
+async function removeTemplate(t: CalcTemplate) {
+  try {
+    await ElMessageBox.confirm(`删除模板「${t.name}」？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await api.deleteCalcTemplate(t.id)
+    await loadTemplates()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
 function addVar() {
   book.vars.push({ name: '', expr: '' })
   touch()
@@ -553,6 +781,43 @@ watch(
 }
 .cb-remark {
   margin-top: 10px;
+}
+.cb-tpl-list {
+  max-height: 52vh;
+  overflow: auto;
+}
+.cb-tpl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px dashed #ebeef5;
+}
+.cb-tpl-main {
+  flex: 1;
+  min-width: 0;
+}
+.cb-tpl-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cb-tpl-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+}
+.cb-tpl-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
 }
 .cb-rows-mobile {
   display: flex;

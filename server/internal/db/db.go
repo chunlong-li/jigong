@@ -208,6 +208,16 @@ CREATE TABLE IF NOT EXISTS calc_book_rows (
 	sort_order INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS calc_templates (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	name       TEXT NOT NULL,
+	kind       TEXT NOT NULL DEFAULT 'user',
+	unit       TEXT NOT NULL DEFAULT '㎡',
+	note       TEXT NOT NULL DEFAULT '',
+	items      TEXT NOT NULL DEFAULT '[]',
+	created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS calc_rooms (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	kind       TEXT NOT NULL,

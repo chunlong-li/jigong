@@ -32,12 +32,13 @@ type Server struct {
 }
 
 func NewServer(db *sql.DB, webDir, dataDir string) *Server {
-	return &Server{
+	s := &Server{
 		db:       db,
 		webDir:   webDir,
 		dataDir:  dataDir,
-
 	}
+	s.seedBuiltinTemplates()
+	return s
 }
 
 // EnsureAdmin 首次启动时创建管理员账号。
@@ -116,6 +117,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/material-lists/{id}", s.getMaterialList)
 	mux.HandleFunc("DELETE /api/material-lists/{id}", s.deleteMaterialList)
 	mux.HandleFunc("GET /api/material-lists/{id}/excel", s.exportMaterialList)
+
+	mux.HandleFunc("GET /api/calc-templates", s.listCalcTemplates)
+	mux.HandleFunc("POST /api/calc-templates", s.createCalcTemplate)
+	mux.HandleFunc("DELETE /api/calc-templates/{id}", s.deleteCalcTemplate)
+	mux.HandleFunc("POST /api/calc-templates/import", s.importCalcTemplate)
 
 	mux.HandleFunc("GET /api/calc-books", s.listCalcBooks)
 	mux.HandleFunc("POST /api/calc-books", s.createCalcBook)

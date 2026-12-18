@@ -117,6 +117,23 @@ export interface CalcRuleItem {
   loss_rate: number
 }
 
+export interface CalcTemplateIt {
+  name: string
+  unit: string
+  per: number
+  memo?: string
+}
+
+export interface CalcTemplate {
+  id: number
+  name: string
+  kind: string
+  unit: string
+  note: string
+  items: CalcTemplateIt[]
+  created_at?: string
+}
+
 export interface CalcBookRow {
   id?: number
   part: string
@@ -452,6 +469,28 @@ export const api = {
   calcRooms: () => get<CalcRoom[]>('/api/calc-rooms'),
   createCalcRoom: (r: Partial<CalcRoom>) => post<CalcRoom>('/api/calc-rooms', r),
   deleteCalcRoom: (id: number) => del<{ status: string }>(`/api/calc-rooms/${id}`),
+
+  calcTemplates: () => get<CalcTemplate[]>('/api/calc-templates'),
+  createCalcTemplate: (t: Partial<CalcTemplate>) => post<CalcTemplate>('/api/calc-templates', t),
+  deleteCalcTemplate: (id: number) => del<{ status: string }>(`/api/calc-templates/${id}`),
+  importCalcTemplate: async (form: FormData) => {
+    const res = await fetch(base + '/api/calc-templates/import', {
+      method: 'POST',
+      body: form,
+      credentials: 'same-origin',
+    })
+    if (!res.ok) {
+      let msg = '导入失败'
+      try {
+        const j = await res.json()
+        msg = j.error || msg
+      } catch {
+        /* ignore */
+      }
+      throw new Error(msg)
+    }
+    return (await res.json()) as CalcTemplate
+  },
 
   calcBooks: () => get<CalcBook[]>('/api/calc-books'),
   calcBook: (id: number) => get<CalcBook>(`/api/calc-books/${id}`),
