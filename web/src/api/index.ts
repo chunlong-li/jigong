@@ -117,6 +117,27 @@ export interface CalcRuleItem {
   loss_rate: number
 }
 
+export interface CalcBookRow {
+  id?: number
+  part: string
+  name: string
+  formula: string
+  unit: string
+  qty: number
+  price: number
+  memo: string
+}
+
+export interface CalcBook {
+  id: number
+  name: string
+  remark: string
+  vars: string
+  rows: CalcBookRow[]
+  created_at?: string
+  updated_at?: string
+}
+
 export interface CalcRule {
   id: number
   name: string
@@ -431,6 +452,13 @@ export const api = {
   calcRooms: () => get<CalcRoom[]>('/api/calc-rooms'),
   createCalcRoom: (r: Partial<CalcRoom>) => post<CalcRoom>('/api/calc-rooms', r),
   deleteCalcRoom: (id: number) => del<{ status: string }>(`/api/calc-rooms/${id}`),
+
+  calcBooks: () => get<CalcBook[]>('/api/calc-books'),
+  calcBook: (id: number) => get<CalcBook>(`/api/calc-books/${id}`),
+  createCalcBook: (b: Partial<CalcBook>) => post<CalcBook>('/api/calc-books', b),
+  saveCalcBook: (id: number, b: Partial<CalcBook>) => put<{ status: string }>(`/api/calc-books/${id}`, b),
+  deleteCalcBook: (id: number) => del<{ status: string }>(`/api/calc-books/${id}`),
+  calcBookXlsx: (id: number) => `/api/calc-books/${id}/xlsx`,
 
   calcRules: () => get<CalcRule[]>('/api/calc-rules'),
   createCalcRule: (r: Partial<CalcRule>) => post<{ status: string; id: number }>('/api/calc-rules', r),

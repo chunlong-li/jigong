@@ -186,6 +186,28 @@ CREATE TABLE IF NOT EXISTS size_rules (
 	created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS calc_books (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	name       TEXT NOT NULL,
+	remark     TEXT NOT NULL DEFAULT '',
+	vars       TEXT NOT NULL DEFAULT '[]',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calc_book_rows (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	book_id    INTEGER NOT NULL,
+	part       TEXT NOT NULL DEFAULT '',
+	name       TEXT NOT NULL DEFAULT '',
+	formula    TEXT NOT NULL DEFAULT '',
+	unit       TEXT NOT NULL DEFAULT '',
+	qty        REAL NOT NULL DEFAULT 0,
+	price      REAL NOT NULL DEFAULT 0,
+	memo       TEXT NOT NULL DEFAULT '',
+	sort_order INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS calc_rooms (
 	id         INTEGER PRIMARY KEY AUTOINCREMENT,
 	kind       TEXT NOT NULL,

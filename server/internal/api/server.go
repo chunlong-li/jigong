@@ -117,6 +117,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/material-lists/{id}", s.deleteMaterialList)
 	mux.HandleFunc("GET /api/material-lists/{id}/excel", s.exportMaterialList)
 
+	mux.HandleFunc("GET /api/calc-books", s.listCalcBooks)
+	mux.HandleFunc("POST /api/calc-books", s.createCalcBook)
+	mux.HandleFunc("GET /api/calc-books/{id}", s.getCalcBook)
+	mux.HandleFunc("PUT /api/calc-books/{id}", s.updateCalcBook)
+	mux.HandleFunc("DELETE /api/calc-books/{id}", s.deleteCalcBook)
+	mux.HandleFunc("GET /api/calc-books/{id}/xlsx", s.exportCalcBook)
+
 	mux.HandleFunc("GET /api/calc-rooms", s.listCalcRooms)
 	mux.HandleFunc("POST /api/calc-rooms", s.createCalcRoom)
 	mux.HandleFunc("DELETE /api/calc-rooms/{id}", s.deleteCalcRoom)

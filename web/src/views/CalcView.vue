@@ -17,6 +17,9 @@
       <el-tab-pane label="按尺寸算料" name="size">
         <CalcSizePanel />
       </el-tab-pane>
+      <el-tab-pane label="计算簿" name="book">
+        <CalcBookPanel />
+      </el-tab-pane>
       <el-tab-pane label="按报价单" name="quote">
     <div class="toolbar">
       <el-select
@@ -200,6 +203,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import CalcSizePanel from './CalcSizePanel.vue'
+import CalcBookPanel from './CalcBookPanel.vue'
 import MaterialListPanel from './MaterialListPanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcRule, type PriceItem, type Quotation } from '../api'
@@ -207,7 +211,7 @@ import { useIsMobile } from '../composables/useIsMobile'
 import { money } from '../utils/format'
 
 const isMobile = useIsMobile()
-const tab = ref<'list' | 'size' | 'quote'>('list')
+const tab = ref<'list' | 'size' | 'book' | 'quote'>('list')
 const quotations = ref<Quotation[]>([])
 const quotationId = ref<number | undefined>(undefined)
 const current = ref<{ project_name: string; client: string } | null>(null)
