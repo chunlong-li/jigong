@@ -77,10 +77,17 @@
                 @input="touch"
               />
               <div v-if="rowError(row)" class="cb-err-line">{{ rowError(row) }}</div>
+              <div v-if="priceError(row)" class="cb-err-line">{{ priceError(row) }}</div>
               <div class="cb-row-line">
                 <span class="cb-row-qty" :class="{ 'cb-bad-text': !!rowError(row) }">{{ rowQty(row) }}</span>
                 <el-input v-model="row.unit" placeholder="单位" style="width: 70px" @input="touch" />
-                <el-input v-model="row.priceText" placeholder="单价" style="width: 80px" @input="touch" />
+                <el-input
+                  v-model="row.priceText"
+                  :class="{ 'cb-bad': !!priceError(row) }"
+                  placeholder="单价"
+                  style="width: 96px"
+                  @input="touch"
+                />
                 <span class="money" style="margin-left: auto">{{ money(rowAmount(row)) }}</span>
               </div>
               <el-input v-model="row.memo" placeholder="备注（可不填）" @input="touch" />
@@ -115,9 +122,15 @@
                 <el-input v-model="row.unit" placeholder="㎡" @input="touch" />
               </template>
             </el-table-column>
-            <el-table-column label="单价" width="100" align="right">
+            <el-table-column label="单价" width="120" align="right">
               <template #default="{ row }">
-                <el-input v-model="row.priceText" @input="touch" />
+                <el-input
+                  v-model="row.priceText"
+                  :class="{ 'cb-bad': !!priceError(row) }"
+                  placeholder="可写算式"
+                  @input="touch"
+                />
+                <div v-if="priceError(row)" class="cb-err-line">{{ priceError(row) }}</div>
               </template>
             </el-table-column>
             <el-table-column label="金额" width="110" align="right">
@@ -307,9 +320,19 @@ function rowQty(r: Row): number {
   const res = evalFormula(r.formula, varValues.value)
   return res.value === null ? 0 : Number(res.value.toFixed(4))
 }
+function rowPrice(r: Row): number {
+  const raw = (r.priceText || '').trim()
+  if (!raw) return 0
+  const res = evalFormula(raw, varValues.value)
+  return res.value === null ? 0 : res.value
+}
+function priceError(r: Row): string {
+  const raw = (r.priceText || '').trim()
+  if (!raw) return ''
+  return evalFormula(raw, varValues.value).error
+}
 function rowAmount(r: Row): number {
-  const p = Number(r.priceText || 0)
-  return Number((rowQty(r) * (Number.isFinite(p) ? p : 0)).toFixed(2))
+  return Number((rowQty(r) * rowPrice(r)).toFixed(2))
 }
 
 interface Group {
@@ -425,7 +448,7 @@ function payload() {
       formula: r.formula,
       unit: r.unit,
       qty: rowQty(r),
-      price: Number(r.priceText || 0) || 0,
+      price: rowPrice(r),
       memo: r.memo,
       sort_order: i,
     })),
