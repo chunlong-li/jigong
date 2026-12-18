@@ -204,9 +204,33 @@ exit $?
 EOF
 chmod 755 "$PKG/cmd/config_callback"
 
-for f in install_callback upgrade_init upgrade_callback config_init; do
+for f in upgrade_init upgrade_callback config_init; do
   printf '#!/bin/bash\nexit 0\n' > "$PKG/cmd/$f"; chmod 755 "$PKG/cmd/$f"
 done
+
+# 安装后：把向导里填的端口写进 config.env 并启动（重装时旧 config.env 不会覆盖新端口，必须在这里改）
+cat > "$PKG/cmd/install_callback" <<'EOF'
+#!/bin/bash
+set -e
+PORT="${wizard_port:-8910}"
+case "$PORT" in ''|*[!0-9]*) PORT=8910;; esac
+if [ "$PORT" -lt 1024 ] || [ "$PORT" -gt 65535 ]; then PORT=8910; fi
+mkdir -p "${TRIM_PKGETC}"
+CONF="${TRIM_PKGETC}/config.env"
+TMP="${CONF}.new"
+: > "$TMP"
+if [ -r "$CONF" ]; then
+  grep -v '^wizard_port=' "$CONF" >> "$TMP" || true
+fi
+printf 'wizard_port=%s\n' "$PORT" >> "$TMP"
+mv "$TMP" "$CONF"
+chmod 644 "$CONF"
+"$(dirname "$0")/main" stop >/dev/null 2>&1 || true
+sleep 1
+"$(dirname "$0")/main" start
+exit $?
+EOF
+chmod 755 "$PKG/cmd/install_callback"
 
 cat > "$PKG/cmd/uninstall_init" <<'EOF'
 #!/bin/bash
