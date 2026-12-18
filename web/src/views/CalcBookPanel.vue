@@ -32,7 +32,7 @@
         <div class="cb-var" v-for="(v, i) in book.vars" :key="i">
           <el-input v-model="v.name" placeholder="变量名（中文也行）" style="width: 150px" @input="touch" />
           <span class="cb-eq">=</span>
-          <el-input v-model="v.expr" placeholder="值或算式" style="flex: 1; min-width: 120px" @input="touch" />
+          <FormulaInput v-model="v.expr" placeholder="值或算式" style="flex: 1; min-width: 120px" @update:model-value="touch" />
           <span class="cb-var-val" :class="{ err: varErrors[v.name] }">
             {{ varErrors[v.name] ? '错误' : varValues[v.name] !== undefined ? fmt(varValues[v.name]) : '—' }}
           </span>
@@ -71,23 +71,23 @@
                 <el-input v-model="row.name" placeholder="项目" @input="touch" />
                 <el-button size="small" type="danger" text @click="delRow(g, ri)">删</el-button>
               </div>
-              <el-input
+              <FormulaInput
                 v-model="row.formula"
                 :class="{ 'cb-bad': !!rowError(row) }"
                 placeholder="计算式，如 3.2*2.8"
-                @input="touch"
+                @update:model-value="touch"
               />
               <div v-if="rowError(row)" class="cb-err-line">{{ rowError(row) }}</div>
               <div v-if="priceError(row)" class="cb-err-line">{{ priceError(row) }}</div>
               <div class="cb-row-line">
                 <span class="cb-row-qty" :class="{ 'cb-bad-text': !!rowError(row) }">{{ rowQty(row) }}</span>
                 <el-input v-model="row.unit" placeholder="单位" style="width: 70px" @input="touch" />
-                <el-input
+                <FormulaInput
                   v-model="row.priceText"
                   :class="{ 'cb-bad': !!priceError(row) }"
                   placeholder="单价"
                   style="width: 96px"
-                  @input="touch"
+                  @update:model-value="touch"
                 />
                 <span class="money" style="margin-left: auto">{{ money(rowAmount(row)) }}</span>
               </div>
@@ -104,11 +104,11 @@
             </el-table-column>
             <el-table-column label="计算式" min-width="200">
               <template #default="{ row }">
-                <el-input
+                <FormulaInput
                   v-model="row.formula"
                   :class="{ 'cb-bad': !!rowError(row) }"
                   placeholder="如 3.2*2.8 或 ceil(面积/3)"
-                  @input="touch"
+                  @update:model-value="touch"
                 />
                 <div v-if="rowError(row)" class="cb-err-line">{{ rowError(row) }}</div>
               </template>
@@ -125,11 +125,11 @@
             </el-table-column>
             <el-table-column label="单价" width="120" align="right">
               <template #default="{ row }">
-                <el-input
+                <FormulaInput
                   v-model="row.priceText"
                   :class="{ 'cb-bad': !!priceError(row) }"
                   placeholder="可写算式"
-                  @input="touch"
+                  @update:model-value="touch"
                 />
                 <div v-if="priceError(row)" class="cb-err-line">{{ priceError(row) }}</div>
               </template>
@@ -249,6 +249,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, type CalcBook, type CalcTemplate } from '../api'
 import { evalFormula, evalVars } from '../utils/formula'
 import { money } from '../utils/format'
+import FormulaInput from '../components/FormulaInput.vue'
 import { useIsMobile } from '../composables/useIsMobile'
 
 interface Row {
