@@ -7,6 +7,7 @@
       <el-button @click="createBook">新建</el-button>
       <el-button :disabled="!currentId" @click="renameBook">改名</el-button>
       <el-button :disabled="!currentId" @click="removeBook">删除</el-button>
+      <el-button @click="funcDialog = true">函数说明</el-button>
       <el-button :disabled="!currentId" @click="openTemplates">套用模板</el-button>
       <el-button :disabled="!currentId || !book.rows.length" @click="openSaveTemplate">存为模板</el-button>
       <el-button :disabled="!currentId" @click="exportXlsx">导出 Excel</el-button>
@@ -15,7 +16,7 @@
       <span class="cb-save-state">{{ saveText }}</span>
     </div>
     <p class="form-tip">
-      像科瑞计算簿一样自由写算式：支持 + − × ÷ ^ %、括号、中文变量、ceil/floor/round/min/max/abs/sqrt；
+      像科瑞计算簿一样自由写算式：支持 + − × ÷ ^ %、括号、中文变量、比较运算，以及 ceil/floor/round/min/max/abs/sqrt 等函数；
       同一「部位」的行会自动小计，最后合计。改了自动保存。
     </p>
 
@@ -149,6 +150,18 @@
     </template>
     <div v-else class="cb-empty">还没有计算簿，点「新建」开始</div>
 
+    <el-dialog v-model="funcDialog" title="计算簿 · 函数与写法" :width="isMobile ? '94%' : '680px'">
+      <el-table :data="funcHelp" size="small" border max-height="420">
+        <el-table-column prop="name" label="写法" width="180" />
+        <el-table-column prop="desc" label="说明" />
+        <el-table-column prop="ex" label="例子" width="200" />
+      </el-table>
+      <p class="form-tip" style="margin-bottom: 0">
+        运算符：+ − × ÷ ^ %（百分号）、括号、比较 &gt; &lt; &gt;= &lt;= == !=；
+        变量名可用中文（在「变量」里先定义）；比较成立得 1、不成立得 0。
+      </p>
+    </el-dialog>
+
     <!-- 套用模板 / 导入 -->
     <el-dialog v-model="tplDialog" title="套用消耗量模板" :width="isMobile ? '94%' : '760px'" top="6vh">
       <p class="form-tip" style="margin-top: 0">
@@ -235,6 +248,26 @@ const uid = (() => {
 })()
 
 const isMobile = useIsMobile()
+const funcDialog = ref(false)
+const funcHelp = [
+  { name: 'ceil(x)', desc: '向上取整到整数（进一位）', ex: 'ceil(8.2) = 9' },
+  { name: 'floor(x)', desc: '向下取整到整数（舍去小数）', ex: 'floor(8.9) = 8' },
+  { name: 'round(x, 位数)', desc: '四舍五入，第二位可省略', ex: 'round(3.1416, 2) = 3.14' },
+  { name: 'roundup(x, 位数)', desc: '向上进位到指定小数位', ex: 'roundup(3.141, 2) = 3.15' },
+  { name: 'rounddown(x, 位数)', desc: '向下舍去到指定小数位', ex: 'rounddown(3.149, 2) = 3.14' },
+  { name: 'trunc(x) / int(x)', desc: '直接截掉小数（不四舍五入）', ex: 'trunc(3.9) = 3' },
+  { name: 'min(a,b,…)', desc: '取最小值', ex: 'min(3,1,2) = 1' },
+  { name: 'max(a,b,…)', desc: '取最大值', ex: 'max(3,1,2) = 3' },
+  { name: 'sum(a,b,…)', desc: '求和', ex: 'sum(1,2,3) = 6' },
+  { name: 'avg(a,b,…)', desc: '求平均', ex: 'avg(2,4) = 3' },
+  { name: 'abs(x)', desc: '绝对值（去掉负号）', ex: 'abs(-3) = 3' },
+  { name: 'sqrt(x)', desc: '开平方', ex: 'sqrt(16) = 4' },
+  { name: 'pow(a,b) 或 a^b', desc: 'a 的 b 次方', ex: 'pow(2,3) = 8' },
+  { name: 'mod(a,b)', desc: '取余数', ex: 'mod(7,3) = 1' },
+  { name: 'if(条件, 成立, 不成立)', desc: '条件成立用前者，否则后者（没走到的分支不会报错）', ex: 'if(面积>10, 面积*1.1, 面积)' },
+  { name: 'and(…), or(…), not(x)', desc: '逻辑与、或、非（1 为真，0 为假）', ex: 'and(面积>5, 面积<20)' },
+  { name: 'pi()', desc: '圆周率 π', ex: 'pi() = 3.14159…' },
+]
 const tplDialog = ref(false)
 const saveTplDialog = ref(false)
 const importDialog = ref(false)
