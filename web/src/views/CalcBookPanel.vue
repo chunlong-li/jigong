@@ -16,7 +16,7 @@
       <span class="cb-save-state">{{ saveText }}</span>
     </div>
     <p class="form-tip">
-      像科瑞计算簿一样自由写算式：支持 + − × ÷ ^ %、括号、中文变量、比较运算，以及 ceil/floor/round/min/max/abs/sqrt 等函数；
+      自由写算式：支持 + − × ÷ ^ %、括号、中文变量、比较运算，以及 ceil/floor/round/min/max/abs/sqrt 等函数；
       同一「部位」的行会自动小计，最后合计。改了自动保存。
     </p>
 

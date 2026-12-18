@@ -7,7 +7,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// CalcBook 计算簿：自由表格算式（类似科瑞计算簿），部位分组、变量、单价。
+// CalcBook 计算簿：自由表格算式，部位分组、变量、单价。
 type CalcBook struct {
 	ID        int64         `json:"id"`
 	Name      string        `json:"name"`
