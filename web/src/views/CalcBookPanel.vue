@@ -32,7 +32,13 @@
         <div class="cb-var" v-for="(v, i) in book.vars" :key="i">
           <el-input v-model="v.name" placeholder="变量名（中文也行）" style="width: 150px" @input="touch" />
           <span class="cb-eq">=</span>
-          <FormulaInput v-model="v.expr" placeholder="值或算式" style="flex: 1; min-width: 120px" @update:model-value="touch" />
+          <FormulaInput
+            v-model="v.expr"
+            :vars="varList"
+            placeholder="值或算式"
+            style="flex: 1; min-width: 120px"
+            @update:model-value="touch"
+          />
           <span class="cb-var-val" :class="{ err: varErrors[v.name] }">
             {{ varErrors[v.name] ? '错误' : varValues[v.name] !== undefined ? fmt(varValues[v.name]) : '—' }}
           </span>
@@ -73,6 +79,7 @@
               </div>
               <FormulaInput
                 v-model="row.formula"
+                :vars="varList"
                 :class="{ 'cb-bad': !!rowError(row) }"
                 placeholder="计算式，如 3.2*2.8"
                 @update:model-value="touch"
@@ -84,6 +91,7 @@
                 <el-input v-model="row.unit" placeholder="单位" style="width: 70px" @input="touch" />
                 <FormulaInput
                   v-model="row.priceText"
+                  :vars="varList"
                   :class="{ 'cb-bad': !!priceError(row) }"
                   placeholder="单价"
                   style="width: 96px"
@@ -106,6 +114,7 @@
               <template #default="{ row }">
                 <FormulaInput
                   v-model="row.formula"
+                  :vars="varList"
                   :class="{ 'cb-bad': !!rowError(row) }"
                   placeholder="如 3.2*2.8 或 ceil(面积/3)"
                   @update:model-value="touch"
@@ -127,6 +136,7 @@
               <template #default="{ row }">
                 <FormulaInput
                   v-model="row.priceText"
+                  :vars="varList"
                   :class="{ 'cb-bad': !!priceError(row) }"
                   placeholder="可写算式"
                   @update:model-value="touch"
@@ -308,6 +318,11 @@ const book = reactive<{ name: string; remark: string; vars: { name: string; expr
 })
 
 const varResult = computed(() => evalVars(book.vars))
+const varList = computed(() =>
+  book.vars
+    .filter((v) => (v.name || '').trim())
+    .map((v) => ({ name: v.name.trim(), value: varValues.value[v.name.trim()] })),
+)
 const varValues = computed(() => varResult.value.values)
 const varErrors = computed(() => varResult.value.errors)
 const varErrorList = computed(() =>

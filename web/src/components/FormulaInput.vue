@@ -17,7 +17,7 @@
           class="fx-item"
           :class="{ active: i === active }"
           @mousedown.prevent
-          @click="pick(s.name)"
+          @click="pick(s.name, s.kind)"
         >
           <b class="fx-name">{{ s.name }}</b>
           <span class="fx-desc">{{ s.desc }}</span>
@@ -32,7 +32,11 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { FORMULA_FUNCS } from '../utils/formula'
 
 // 公式输入框：输入英文前缀自动列出函数，点击/回车选入
-const props = defineProps<{ modelValue: string; placeholder?: string }>()
+const props = defineProps<{
+  modelValue: string
+  placeholder?: string
+  vars?: { name: string; value?: number }[]
+}>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 
 const FUNC_DESC: Record<string, string> = {
@@ -78,14 +82,32 @@ function place() {
   }
 }
 
-const allFuncs = computed(() =>
-  FORMULA_FUNCS.map((name) => ({ name, desc: FUNC_DESC[name] || '' })),
-)
-const suggestions = computed(() =>
-  prefix.value
-    ? allFuncs.value.filter((f) => f.name.startsWith(prefix.value.toLowerCase()))
-    : [],
-)
+interface Item {
+  name: string
+  desc: string
+  kind: 'fn' | 'var'
+}
+
+const suggestions = computed<Item[]>(() => {
+  const pre = prefix.value
+  if (!pre) return []
+  const low = pre.toLowerCase()
+  const out: Item[] = []
+  // 用户变量优先
+  for (const v of props.vars || []) {
+    const name = (v.name || '').trim()
+    if (!name || !name.toLowerCase().startsWith(low)) continue
+    out.push({
+      name,
+      desc: `变量${v.value !== undefined ? ' = ' + Number(v.value.toFixed(4)) : ''}`,
+      kind: 'var',
+    })
+  }
+  for (const name of FORMULA_FUNCS) {
+    if (name.startsWith(low)) out.push({ name, desc: FUNC_DESC[name] || '', kind: 'fn' })
+  }
+  return out
+})
 
 function el(): HTMLInputElement | null {
   return inputRef.value?.input || inputRef.value?.$el?.querySelector?.('input') || null
@@ -97,7 +119,7 @@ function onInput(v: string) {
   const pos = e?.selectionStart ?? v.length
   // 取光标前最后一个“单词”（只认英文函数名）
   const before = v.slice(0, pos)
-  const m = before.match(/[A-Za-z_][A-Za-z0-9_]*$/)
+  const m = before.match(/[A-Za-z_\u4e00-\u9fa5][A-Za-z0-9_\u4e00-\u9fa5]*$/)
   if (m) {
     prefix.value = m[0]
     active.value = 0
@@ -109,19 +131,18 @@ function onInput(v: string) {
   if (open.value) nextTick(place)
 }
 
-function pick(name: string) {
+function pick(name: string, kind: 'fn' | 'var' = 'fn') {
   const e = el()
   const v = props.modelValue || ''
   const pos = e?.selectionStart ?? v.length
   const before = v.slice(0, pos)
-  const m = before.match(/[A-Za-z_][A-Za-z0-9_]*$/)
+  const m = before.match(/[A-Za-z_\u4e00-\u9fa5][A-Za-z0-9_\u4e00-\u9fa5]*$/)
   const start = m ? pos - m[0].length : pos
   const after = v.slice(pos)
-  // 补上括号，光标放到括号中间
-  let insert = `${name}()`
-  let caret = start + name.length + 1
-  // 后面已经有 "(" 就不重复加
-  if (after.startsWith('(')) {
+  // 函数补上括号，光标放到括号中间；变量直接插入名字
+  let insert = kind === 'var' ? name : `${name}()`
+  let caret = start + insert.length - (kind === 'var' ? 0 : 1)
+  if (kind === 'fn' && after.startsWith('(')) {
     insert = name
     caret = start + name.length
   }
@@ -147,7 +168,7 @@ function onKeydown(ev: KeyboardEvent) {
     active.value = (active.value - 1 + suggestions.value.length) % suggestions.value.length
   } else if (ev.key === 'Enter' || ev.key === 'Tab') {
     ev.preventDefault()
-    pick(suggestions.value[active.value].name)
+    pick(suggestions.value[active.value].name, suggestions.value[active.value].kind)
   } else if (ev.key === 'Escape') {
     open.value = false
   }
