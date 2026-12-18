@@ -9,19 +9,21 @@
       @blur="onBlur"
       @keydown="onKeydown"
     />
-    <div v-if="open && suggestions.length" class="fx-pop">
-      <div
-        v-for="(s, i) in suggestions"
-        :key="s.name"
-        class="fx-item"
-        :class="{ active: i === active }"
-        @mousedown.prevent
-        @click="pick(s.name)"
-      >
-        <b class="fx-name">{{ s.name }}</b>
-        <span class="fx-desc">{{ s.desc }}</span>
+    <Teleport to="body">
+      <div v-if="open && suggestions.length" class="fx-pop" :style="popStyle">
+        <div
+          v-for="(s, i) in suggestions"
+          :key="s.name"
+          class="fx-item"
+          :class="{ active: i === active }"
+          @mousedown.prevent
+          @click="pick(s.name)"
+        >
+          <b class="fx-name">{{ s.name }}</b>
+          <span class="fx-desc">{{ s.desc }}</span>
+        </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -61,6 +63,20 @@ const inputRef = ref<any>()
 const open = ref(false)
 const active = ref(0)
 const prefix = ref('')
+const popStyle = ref<Record<string, string>>({})
+
+function place() {
+  const e = el()
+  if (!e) return
+  const r = e.getBoundingClientRect()
+  popStyle.value = {
+    position: 'fixed',
+    left: `${r.left}px`,
+    top: `${r.bottom + 4}px`,
+    width: `${Math.max(r.width, 160)}px`,
+    zIndex: '3000',
+  }
+}
 
 const allFuncs = computed(() =>
   FORMULA_FUNCS.map((name) => ({ name, desc: FUNC_DESC[name] || '' })),
@@ -90,6 +106,7 @@ function onInput(v: string) {
     prefix.value = ''
     open.value = false
   }
+  if (open.value) nextTick(place)
 }
 
 function pick(name: string) {
@@ -145,8 +162,17 @@ onMounted(() => {
   // 点击外部关闭
   document.addEventListener('mousedown', (e) => {
     if (!wrapEl.value) return
-    if (!wrapEl.value.contains(e.target as Node)) open.value = false
+    const t = e.target as HTMLElement
+    if (wrapEl.value.contains(t)) return
+    if (t.closest?.('.fx-pop')) return
+    open.value = false
   })
+  window.addEventListener('resize', () => {
+    if (open.value) place()
+  })
+  window.addEventListener('scroll', () => {
+    if (open.value) place()
+  }, true)
 })
 </script>
 
