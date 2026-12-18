@@ -94,6 +94,26 @@ make(256).save(os.path.join(rootdir, 'ICON_256.PNG'))
 print('  icons ok')
 PY
 
+echo "==> 5/5 写入使用说明（README.txt）并打包"
+RELEASE_NOTES=$(awk 'BEGIN{p=0} /^## v/{p=1} p{print} /^---$/{exit}' "$ROOT/server/internal/api/changelog.md" | head -40)
+cat > "$STAGE/app/README.txt" <<EOF
+记工 v$VER 使用说明
+
+【安装步骤】
+1. 在应用中心 → 手动安装，选择本 fpk 包；
+2. 向导里填服务端口（默认 8910，可改）；
+3. 安装完成后点桌面图标，或浏览器访问 http://<NAS地址>:<端口>；
+4. 用默认账号登录，首次登录请到「设置」修改密码。
+
+【功能说明】
+数据说明：所有数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不会覆盖；卸载应用不会删除数据，卸载/重装前请自行备份整个 data 目录。纯本地存储，不上传任何数据。
+默认账号：admin / admin123（首次登录请修改密码）。
+功能：工地项目、记工（一天/半天/加班、可修改）、进料登记、价格明细、报价单、结算单、材料清单；按尺寸算料（隔墙、吊顶、铝扣板、龙骨排料）、计算簿（自由算式+变量+模板+导出 Excel）；客户与工地联动、未结款统计；手机端适配。
+
+【更新说明】
+$RELEASE_NOTES
+EOF
+
 echo "==> 5/5 用 fnpack 打包并签名"
 # fnpack 要求源码目录结构：app/ 下放运行文件，旁边是 manifest/cmd/config/wizard/图标
 rm -rf "$PKG" && mkdir -p "$PKG" "$PKG/cmd" "$PKG/config" "$PKG/wizard"
@@ -230,7 +250,7 @@ cat > "$PKG/manifest" <<EOF
 appname               = jigong
 version               = $VER
 display_name          = 记工
-desc                  = 工地记工与结算：记工（一天/半天/加班）、进料登记、价格明细、报价单与结算单（Excel 导出）。纯本地部署，数据只存在您自己的 NAS 上。
+desc                  = 工地记工与结算：记工（一天/半天/加班）、进料登记、价格明细、报价单与结算单（Excel 导出）。纯本地部署，数据只存在您自己的 NAS 上。默认账号 admin / admin123（首次登录请修改密码）。
 platform              = $PLATFORM
 source                = thirdparty
 maintainer            = 东坑木作小李
