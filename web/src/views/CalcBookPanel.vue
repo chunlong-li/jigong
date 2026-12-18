@@ -61,8 +61,9 @@
             />
             <el-button size="small" @click="addRow(g.part)">+ 本部位一行</el-button>
             <span class="cb-sub" v-if="g.rows.length > 1">
-              小计：{{ g.subText }}
+              小计：{{ g.subText }}<template v-if="g.subAmount"> · 金额 {{ money(g.subAmount) }}</template>
             </span>
+            <span class="cb-sub" v-else-if="g.subAmount">金额 {{ money(g.subAmount) }}</span>
           </div>
           <div v-if="isMobile" class="cb-rows-mobile">
             <div class="cb-row" v-for="(row, ri) in g.rows" :key="row.uid">
@@ -339,6 +340,7 @@ interface Group {
   part: string
   rows: Row[]
   subText: string
+  subAmount: number
 }
 const groups = computed<Group[]>(() => {
   const map = new Map<string, Row[]>()
@@ -357,7 +359,8 @@ const groups = computed<Group[]>(() => {
       .filter(([, v]) => v !== 0)
       .map(([u, v]) => `${fmt(v)} ${u}`)
       .join('，')
-    return { part, rows, subText }
+    const subAmount = Number(rows.reduce((sum, r) => sum + rowAmount(r), 0).toFixed(2))
+    return { part, rows, subText, subAmount }
   })
 })
 
