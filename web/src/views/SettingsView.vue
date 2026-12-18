@@ -325,7 +325,11 @@ onMounted(async () => {
 async function checkUpdate() {
   checking.value = true
   try {
-    const r = await api.updateCheck()
+    const r = await api.updateCheck() as typeof update & { disabled?: boolean; notes?: string }
+    if (r.disabled) {
+      ElMessage.info(r.notes || '此版本由应用中心统一更新，请到应用中心升级')
+      return
+    }
     Object.assign(update, r)
     checked.value = true
     if (!r.has_update) ElMessage.success('已是最新版本')

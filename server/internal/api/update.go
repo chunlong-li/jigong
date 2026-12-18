@@ -22,6 +22,15 @@ import (
 // RestartHook 由 main 注入：更新完成后用它把进程换成新二进制。
 var RestartHook func()
 
+// updateDisabled 关闭在线更新（飞牛商店版由应用中心统一升级，不打自己的更新源）。
+func updateDisabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("JIGONG_DISABLE_UPDATE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
 const (
 	defaultGatewayURL = "https://zupu-update.lijiacore.com:4440/jigong/latest.json"
 	githubReleasesAPI = "https://api.github.com/repos/chunlong-li/jigong/releases/latest"
@@ -244,6 +253,19 @@ func versionLess(a, b string) bool {
 
 // checkUpdate 查询更新；网关优先，失败回落 GitHub。
 func (s *Server) checkUpdate(w http.ResponseWriter, r *http.Request) {
+	if updateDisabled() {
+		writeJSON(w, 200, map[string]any{
+			"current":    Version,
+			"latest":     Version,
+			"has_update": false,
+			"notes":      "由飞牛应用中心统一更新，请到应用中心升级。",
+			"disabled":   true,
+			"source":     "",
+			"channel":    updateChannel(r),
+			"platform":   platformKey(),
+		})
+		return
+	}
 	ch := updateChannel(r)
 	var info *updateInfo
 	var errs []string
@@ -307,6 +329,10 @@ func (s *Server) checkUpdate(w http.ResponseWriter, r *http.Request) {
 
 // applyUpdate 下载并安装更新：替换 data/runtime 下的二进制与前端，然后重启进程。
 func (s *Server) applyUpdate(w http.ResponseWriter, r *http.Request) {
+	if updateDisabled() {
+		fail(w, 400, "此版本由飞牛应用中心统一更新，请到应用中心升级")
+		return
+	}
 	ch := updateChannel(r)
 	src := sourceForChannel(ch)
 	info, err := fetchGatewayJSON(src)

@@ -106,7 +106,7 @@ cat > "$STAGE/app/README.txt" <<EOF
 4. 用默认账号登录，首次登录请到「设置」修改密码。
 
 【功能说明】
-数据说明：所有数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不会覆盖；卸载应用不会删除数据，卸载/重装前请自行备份整个 data 目录。纯本地存储，不上传任何数据。
+数据说明：所有数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不会覆盖；卸载应用不会删除数据，卸载/重装前请自行备份整个 data 目录。纯本地存储，不上传任何数据。商店版已关闭在线更新，升级请到飞牛应用中心。
 默认账号：admin / admin123（首次登录请修改密码）。
 功能：工地项目、记工（一天/半天/加班、可修改）、进料登记、价格明细、报价单、结算单、材料清单；按尺寸算料（隔墙、吊顶、铝扣板、龙骨排料）、计算簿（自由算式+变量+模板+导出 Excel）；客户与工地联动、未结款统计；手机端适配。
 
@@ -148,7 +148,7 @@ start_process() {
   status && return 0
   mkdir -p "${DATA_DIR}"
   echo "$(date '+%F %T') start on ${PORT}" >> "${LOG}"
-  nohup "${BIN}" -port "${PORT}" -data-dir "${DATA_DIR}" -web-dir "${WEB_DIR}" >> "${LOG}" 2>&1 &
+  JIGONG_DISABLE_UPDATE=1 nohup "${BIN}" -port "${PORT}" -data-dir "${DATA_DIR}" -web-dir "${WEB_DIR}" >> "${LOG}" 2>&1 &
   echo $! > "${PID_FILE}"
 }
 stop_process() {
