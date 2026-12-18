@@ -106,7 +106,7 @@ cat > "$STAGE/app/README.txt" <<EOF
 4. 用默认账号登录，首次登录请到「设置」修改密码。
 
 【功能说明】
-数据说明：所有数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不会覆盖；卸载应用不会删除数据，卸载/重装前请自行备份整个 data 目录。纯本地存储，不上传任何数据。商店版已关闭在线更新，升级请到飞牛应用中心。
+数据说明：所有数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不会覆盖；卸载时可在向导里选择是否一并删除数据（默认保留），卸载/重装前建议自行备份整个 data 目录。纯本地存储，不上传任何数据。商店版已关闭在线更新，升级请到飞牛应用中心。
 默认账号：admin / admin123（首次登录请修改密码）。
 功能：工地项目、记工（一天/半天/加班、可修改）、进料登记、价格明细、报价单、结算单、材料清单；按尺寸算料（隔墙、吊顶、铝扣板、龙骨排料）、计算簿（自由算式+变量+模板+导出 Excel）；客户与工地联动、未结款统计；手机端适配。
 
@@ -204,9 +204,33 @@ exit $?
 EOF
 chmod 755 "$PKG/cmd/config_callback"
 
-for f in install_callback upgrade_init upgrade_callback uninstall_init uninstall_callback config_init; do
+for f in install_callback upgrade_init upgrade_callback config_init; do
   printf '#!/bin/bash\nexit 0\n' > "$PKG/cmd/$f"; chmod 755 "$PKG/cmd/$f"
 done
+
+cat > "$PKG/cmd/uninstall_init" <<'EOF'
+#!/bin/bash
+"$(dirname "$0")/main" stop >/dev/null 2>&1 || true
+sleep 1
+exit 0
+EOF
+chmod 755 "$PKG/cmd/uninstall_init"
+
+# 卸载后：按用户选择是否清除数据（默认保留）
+cat > "$PKG/cmd/uninstall_callback" <<'EOF'
+#!/bin/bash
+case "${wizard_clear_data:-false}" in
+  true|TRUE|True|1|yes|YES|on)
+    rm -rf "${TRIM_PKGVAR}/data" "${TRIM_PKGVAR}/app.pid" "${TRIM_PKGVAR}/info.log" 2>/dev/null || true
+    rm -f "${TRIM_PKGETC}/config.env" 2>/dev/null || true
+    ;;
+  *)
+    # 保留数据：什么都不做，重装后继续用
+    ;;
+esac
+exit 0
+EOF
+chmod 755 "$PKG/cmd/uninstall_callback"
 
 cat > "$PKG/wizard/install" <<'EOF'
 [
@@ -238,9 +262,16 @@ cp "$PKG/wizard/install" "$PKG/wizard/config"
 cat > "$PKG/wizard/uninstall" <<'EOF'
 [
   {
-    "stepTitle": "卸载提示",
+    "stepTitle": "卸载选项",
     "items": [
-      { "type": "tips", "helpText": "卸载不会删除数据目录（TRIM_PKGVAR/data），需要彻底清理请手动删除。" }
+      {
+        "type": "switch",
+        "field": "wizard_clear_data",
+        "label": "同时删除记工的全部数据（数据库、配置）",
+        "initValue": "false"
+      },
+      { "type": "tips", "helpText": "不勾选（默认）：数据保留在应用数据目录 <b>TRIM_PKGVAR/data</b>，重新安装后可以继续用。" },
+      { "type": "tips", "helpText": "勾选：卸载时一并删除记工数据库和配置，<b>删了无法恢复</b>，请先自行备份。" }
     ]
   }
 ]
