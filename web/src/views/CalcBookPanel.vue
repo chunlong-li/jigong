@@ -156,10 +156,14 @@
         <el-table-column prop="desc" label="说明" />
         <el-table-column prop="ex" label="例子" width="200" />
       </el-table>
-      <p class="form-tip" style="margin-bottom: 0">
-        运算符：+ − × ÷ ^ %（百分号）、括号、比较 &gt; &lt; &gt;= &lt;= == !=；
-        变量名可用中文（在「变量」里先定义）；比较成立得 1、不成立得 0。
-      </p>
+      <div class="form-tip" style="margin-bottom: 0; line-height: 1.8">
+        <div>运算符：+ − × ÷ ^ %（百分号）、括号、比较 &gt; &lt; &gt;= &lt;= == !=；变量名可用中文（在「变量」里先定义）。</div>
+        <div>
+          <b>比较结果可以直接当系数用</b>：条件成立得 1、不成立得 0，
+          所以 <code>数量 * (面积>10)</code> 就是「成立时乘 1 等于本身，不成立时乘 0 等于 0」，
+          等价于 <code>if(面积>10, 数量, 0)</code>。
+        </div>
+      </div>
     </el-dialog>
 
     <!-- 套用模板 / 导入 -->
@@ -264,7 +268,8 @@ const funcHelp = [
   { name: 'sqrt(x)', desc: '开平方', ex: 'sqrt(16) = 4' },
   { name: 'pow(a,b) 或 a^b', desc: 'a 的 b 次方', ex: 'pow(2,3) = 8' },
   { name: 'mod(a,b)', desc: '取余数', ex: 'mod(7,3) = 1' },
-  { name: 'if(条件, 成立, 不成立)', desc: '条件成立用前者，否则后者（没走到的分支不会报错）', ex: 'if(面积>10, 面积*1.1, 面积)' },
+  { name: 'if(条件, 值1, 值2)', desc: '如果条件成立取 值1，否则取 值2（没走到的分支不会报错）', ex: 'if(面积>10, 面积*1.1, 面积*1.05)' },
+  { name: 'if(条件, 值1)', desc: '只写两个：条件成立取 值1，不成立就是 0', ex: 'if(面积>10, 面积*1.1)' },
   { name: 'and(…), or(…), not(x)', desc: '逻辑与、或、非（1 为真，0 为假）', ex: 'and(面积>5, 面积<20)' },
   { name: 'pi()', desc: '圆周率 π', ex: 'pi() = 3.14159…' },
 ]
