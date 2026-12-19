@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -71,15 +72,20 @@ func main() {
 	}
 
 	httpServer := &http.Server{
-		Addr:              ":" + *port,
 		Handler:           srv.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	// IPv4 一定监听；IPv6 默认关闭（审核要求：不能默认暴露公网 IPv6），
+	// 可在「设置 → 网络访问」里主动开启。
+	ln4, err := net.Listen("tcp4", "0.0.0.0:"+*port)
+	if err != nil {
+		log.Fatalf("服务启动失败: %v", err)
+	}
 	go func() {
 		log.Printf("记工 v%s 服务已启动: http://0.0.0.0:%s  (数据目录: %s, 前端目录: %s)", Version, *port, *dataDir, *webDir)
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("服务启动失败: %v", err)
+		if err := httpServer.Serve(ln4); err != nil && err != http.ErrServerClosed {
+			log.Printf("服务停止: %v", err)
 		}
 	}()
 
