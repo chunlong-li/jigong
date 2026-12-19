@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>记工 · 飞牛应用商店提交文案（一键复制）</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background:#f5f7fa; margin:0; padding:24px; color:#303133; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  .sub { color:#909399; font-size: 13px; margin-bottom: 18px; }
+  .card { background:#fff; border:1px solid #ebeef5; border-radius:10px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; display:flex; align-items:center; gap:10px; }
+  .len { color:#909399; font-size:12px; font-weight:400; }
+  .text { white-space: pre-wrap; line-height:1.8; font-size:14px; background:#fafafa; border:1px dashed #e4e7ed; border-radius:8px; padding:12px; }
+  button { cursor:pointer; border:1px solid #1f5c4d; background:#1f5c4d; color:#fff; border-radius:6px; padding:6px 14px; font-size:13px; }
+  button.ghost { background:#fff; color:#1f5c4d; }
+  .top { margin-bottom:14px; }
+  .tip { color:#909399; font-size:12px; margin-left:8px; }
+</style>
+</head>
+<body>
+<h1>记工 · 飞牛应用商店提交文案</h1>
+<div class="sub">版本 v1.1.6（重打包）· 三段合计 407 字 · 点按钮即复制</div>
+<div class="top">
+  <button onclick="copyAll()">复制全部（三段）</button><span class="tip" id="allTip"></span>
+</div>
+<div class="card">
+  <h2>主要说明 <span class="len">120 字</span><button class="ghost" onclick="copyText('main')">复制</button></h2>
+  <div class="text" id="main">本版更新：1) 只监听 IPv4，不再监听公网 IPv6；2) 修复重装换端口打不开；3) 卸载可选是否同时删除数据；4) 计算簿：自由算式、中文变量、函数、小计、单价算式、自动补全、模板与导入、导出 Excel；5) 商店版关闭在线更新。</div>
+</div>
+<div class="card">
+  <h2>验证步骤 <span class="len">140 字</span><button class="ghost" onclick="copyText('steps')">复制</button></h2>
+  <div class="text" id="steps">1. 安装记工，设置页看版本 v1.1.6；2. 计算簿新建后套用模板填 8.96；3. 计算式输入 c 或 面积，确认弹出补全；4. 单价填 成本*1.2，确认金额；5. 看小计并导出 Excel；6. 卸载时确认有「是否同时删除数据」；7. NAS 上监听地址只有 IPv4。</div>
+</div>
+<div class="card">
+  <h2>注意事项 <span class="len">147 字</span><button class="ghost" onclick="copyText('notes')">复制</button></h2>
+  <div class="text" id="notes">1. 默认账号 admin/admin123，首次登录请改密；2. 数据在 TRIM_PKGVAR/data（jigong.db），升级不覆盖，卸载前备份；3. 无外网依赖，仅「检查更新」联网；4. 默认端口 8910 可改；5. 仅监听 IPv4；6. 内置模板为现场经验参考值，非官方定额。</div>
+</div>
+<script>
+function copyText(id) {
+  var el = document.getElementById(id);
+  doCopy(el.innerText, function(ok) {
+    var btn = el.parentElement.querySelector('button');
+    var old = btn.innerText;
+    btn.innerText = ok ? '已复制 ✓' : '复制失败';
+    setTimeout(function() { btn.innerText = old; }, 1200);
+  });
+}
+function copyAll() {
+  var t = ['主要说明：', document.getElementById('main').innerText, '', '验证步骤：', document.getElementById('steps').innerText, '', '注意事项：', document.getElementById('notes').innerText].join('\n');
+  doCopy(t, function(ok) {
+    document.getElementById('allTip').innerText = ok ? '已复制全部 ✓' : '复制失败，请手动复制';
+    setTimeout(function() { document.getElementById('allTip').innerText = ''; }, 1500);
+  });
+}
+function doCopy(text, cb) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function() { cb(true); }).catch(function() { fallback(text, cb); });
+  } else { fallback(text, cb); }
+}
+function fallback(text, cb) {
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta); cb(ok);
+}
+</script>
+</body>
+</html>
