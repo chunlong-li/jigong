@@ -553,6 +553,8 @@ export const api = {
     return get<Quotation[]>(`/api/quotations${q ? `?${q}` : ''}`)
   },
   completeQuotation: (id: number) => post<Quotation>(`/api/quotations/${id}/complete`, {}),
+  abandonQuotation: (id: number, abandoned: boolean) =>
+    post<Quotation>(`/api/quotations/${id}/abandon`, { abandoned }),
   acceptQuotation: (id: number) =>
     post<{
       status: string
