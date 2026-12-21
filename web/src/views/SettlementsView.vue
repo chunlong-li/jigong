@@ -170,7 +170,7 @@
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="项目">
-              <el-radio-group v-model="projectMode">
+              <el-radio-group v-model="projectMode" @change="onProjectModeChange">
                 <el-radio-button value="existing">已有项目</el-radio-button>
                 <el-radio-button value="custom">自定义</el-radio-button>
               </el-radio-group>
@@ -794,6 +794,8 @@ async function loadRates(id: number) {
 async function onProjectChange(id: number) {
   const p = projects.value.find((x) => x.id === id)
   if (!p) return
+  // 清掉上一个工地的客户、明细等，再按新工地填
+  clearAllContent(true)
 
   // 期间：项目开工日期 → 今天（没填开工日期则用本月 1 号）
   const start = p.start_date || monthStart()
@@ -947,7 +949,32 @@ async function load() {
   }
 }
 
+/** 切换工地/报价单/结算方式/自定义时：清掉所有内容（含客户），避免上一个工地的客户残留 */
+function clearAllContent(keepProject = false) {
+  customerPick.value = ''
+  form.payee = ''
+  form.customer_id = 0
+  form.items = []
+  form.deduction = 0
+  form.remark = ''
+  form.period_start = monthStart()
+  form.period_end = today()
+  period.value = [monthStart(), today()]
+  form.contract_type = '包工包料'
+  if (!keepProject) {
+    form.project_id = undefined
+    form.project_name = ''
+  }
+  ratesFor.value = 0
+  avgInternal.value = 0
+  avgExternal.value = 0
+  dayRate.value = 0
+}
+
 async function onSourceModeChange(v: string | number | boolean | undefined) {
+  // 切换「手工填写 / 按报价单」：先清空（含客户、明细、项目）
+  clearAllContent()
+  quotationId.value = undefined
   if (v !== 'quotation') return
   try {
     availableQuotations.value = await api.quotations(undefined, 0)
@@ -961,11 +988,12 @@ async function onQuotationChange(id: number) {
   if (!id) return
   try {
     const q = await api.quotation(id)
+    clearAllContent()
     projectMode.value = q.project_id ? 'existing' : 'custom'
     form.project_id = q.project_id || undefined
     form.project_name = q.project_name || ''
     form.contract_type = q.contract_type || form.contract_type
-    form.payee = q.client || form.payee
+    form.payee = q.client || ''
     form.customer_id = q.customer_id || 0
     customerPick.value = q.client || ''
     if (q.project_id) ratesFor.value = 0
@@ -1153,6 +1181,12 @@ async function save() {
   } finally {
     saving.value = false
   }
+}
+
+// 切「已有项目 / 自定义」：内容全清（含客户），避免残留
+function onProjectModeChange() {
+  clearAllContent()
+  applyDayRate()
 }
 
 // 客户：选已有带 customer_id，手输只存名字（写进 payee）
