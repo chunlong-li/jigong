@@ -310,7 +310,10 @@ async function load() {
     const params: Record<string, string> = {}
     if (keyword.value) params.q = keyword.value
     if (status.value) params.status = status.value
-    list.value = await api.projects(params)
+    const rows = await api.projects(params)
+    // 已完工的排到最后（其余保持原有顺序：进行中 → 暂停）
+    const rank = (st: string) => (st === 'done' ? 1 : 0)
+    list.value = rows.slice().sort((a, b) => rank(a.status) - rank(b.status))
     if (!customerOptions.value.length) {
       customerOptions.value = await api.customers()
     }
