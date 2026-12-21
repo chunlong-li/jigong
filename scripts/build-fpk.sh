@@ -275,9 +275,10 @@ cat > "$PKG/wizard/install" <<'EOF'
     ]
   },
   {
-    "stepTitle": "数据说明",
+    "stepTitle": "功能说明",
     "items": [
-      { "type": "tips", "helpText": "数据保存在应用数据目录（TRIM_PKGVAR/data/jigong.db），卸载前请自行备份。" }
+      { "type": "tips", "helpText": "数据说明：数据保存在应用数据目录 TRIM_PKGVAR/data（jigong.db），升级不覆盖；卸载时可选是否一并删除（默认保留），卸载前建议自行备份。" },
+      { "type": "tips", "helpText": "功能：工地项目、记工（一天/半天/加班，可修改）、进料登记、价格明细、报价单、结算单、材料清单；按尺寸算料（隔墙、吊顶、铝扣板、龙骨排料）、计算簿（自由算式+变量+模板+导出 Excel）；客户与工地联动、未结款统计；手机端适配。" }
     ]
   }
 ]
