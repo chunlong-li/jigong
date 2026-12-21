@@ -22,8 +22,15 @@
     </div>
 
     <div class="card">
+      <template v-for="sec in sections" :key="sec.key">
+        <div v-if="sec.rows.length" class="sec-head" @click="toggleSection(sec.key)">
+          <el-icon class="sec-caret" :class="{ open: isSectionOpen(sec.key) }"><ArrowRight /></el-icon>
+          <span>{{ sec.title }}</span>
+          <el-tag size="small" :type="sec.key === 'done' ? 'info' : 'success'" effect="plain">{{ sec.rows.length }}</el-tag>
+        </div>
+        <template v-if="isSectionOpen(sec.key)">
       <div v-if="isMobile" class="m-list" v-loading="loading">
-        <div v-for="row in list" :key="row.id" class="m-card">
+        <div v-for="row in sec.rows" :key="row.id" class="m-card">
           <div class="m-card-head">
             <span class="m-card-title">{{ row.name }}</span>
             <el-tag size="small" :type="row.status === 'active' ? 'success' : row.status === 'paused' ? 'warning' : 'info'">
@@ -45,10 +52,10 @@
             <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
           </div>
         </div>
-        <div v-if="!list.length" class="m-empty">还没有项目，先新建一个</div>
+        <div v-if="!sec.rows.length" class="m-empty">没有项目</div>
       </div>
 
-      <el-table v-else :data="list" v-loading="loading" empty-text="还没有项目，先新建一个">
+      <el-table v-else :data="sec.rows" v-loading="loading" empty-text="没有项目">
         <el-table-column prop="name" label="项目名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="site_address" label="工地地址" min-width="160" show-overflow-tooltip />
         <el-table-column label="客户" width="120" show-overflow-tooltip>
@@ -92,7 +99,11 @@
           </template>
         </el-table-column>
       </el-table>
+        </template>
+      </template>
+      <div v-if="!list.length" class="m-empty">还没有项目，先新建一个</div>
     </div>
+
 
     <el-dialog v-model="dialog" :title="editing ? '编辑项目' : '新建项目'" width="560px">
       <el-form :model="form" label-width="92px">
@@ -263,6 +274,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowRight, Plus, Search } from '@element-plus/icons-vue'
 import { api, type Customer, type Material, type PriceItem, type Project } from '../api'
 import { money, qty, today } from '../utils/format'
 import { useIsMobile } from '../composables/useIsMobile'
@@ -270,6 +282,21 @@ import { useIsMobile } from '../composables/useIsMobile'
 const isMobile = useIsMobile()
 
 const list = ref<Project[]>([])
+const openMap = ref<Record<string, boolean>>({ done: false, todo: true })
+
+const sections = computed(() => [
+  { key: 'todo', title: '在建', rows: list.value.filter((r) => r.status !== 'done') },
+  { key: 'done', title: '已完工', rows: list.value.filter((r) => r.status === 'done') },
+])
+
+function isSectionOpen(k: string) {
+  const v = openMap.value[k]
+  if (v !== undefined) return v
+  return k !== 'done'
+}
+function toggleSection(k: string) {
+  openMap.value[k] = !isSectionOpen(k)
+}
 const loading = ref(false)
 const saving = ref(false)
 const dialog = ref(false)
