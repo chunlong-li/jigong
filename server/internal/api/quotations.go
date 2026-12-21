@@ -24,7 +24,7 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 	}
 	sqlStr := `SELECT q.id, COALESCE(q.project_id,0), COALESCE(NULLIF(p.name,''), q.project_name),
 	                  q.room, q.contract_type, q.quote_type, COALESCE(q.customer_id,0), q.quote_no, q.quote_date, q.client, q.title,
-	                  q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.accepted, q.accepted_at, q.created_at
+	                  q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.abandoned, q.accepted, q.accepted_at, q.created_at
 	           FROM quotations q LEFT JOIN projects p ON p.id = q.project_id
 	           WHERE ` + strings.Join(where, " AND ") + `
 	           ORDER BY q.id DESC LIMIT 500`
@@ -40,7 +40,7 @@ func (s *Server) listQuotations(w http.ResponseWriter, r *http.Request) {
 		var x Quotation
 		if err := rows.Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.ContractType, &x.QuoteType,
 			&x.CustomerID, &x.QuoteNo, &x.QuoteDate, &x.Client, &x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount,
-			&x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Accepted, &x.AcceptedAt, &x.CreatedAt); err != nil {
+			&x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Abandoned, &x.Accepted, &x.AcceptedAt, &x.CreatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
@@ -205,10 +205,10 @@ func (s *Server) findQuotation(id int64) (Quotation, error) {
 	var x Quotation
 	err := s.db.QueryRow(`SELECT q.id, COALESCE(q.project_id,0),
 		COALESCE(NULLIF(p.name,''), q.project_name), q.room, q.contract_type, q.quote_type, COALESCE(q.customer_id,0), q.quote_no, q.quote_date, q.client,
-		q.title, q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.accepted, q.accepted_at, q.created_at
+		q.title, q.tax_rate, q.subtotal, q.tax_amount, q.total, q.remark, q.completed, q.completed_at, q.abandoned, q.accepted, q.accepted_at, q.created_at
 		FROM quotations q LEFT JOIN projects p ON p.id = q.project_id WHERE q.id = ?`, id).
 		Scan(&x.ID, &x.ProjectID, &x.ProjectName, &x.Room, &x.ContractType, &x.QuoteType, &x.CustomerID, &x.QuoteNo, &x.QuoteDate, &x.Client,
-			&x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount, &x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Accepted, &x.AcceptedAt, &x.CreatedAt)
+			&x.Title, &x.TaxRate, &x.Subtotal, &x.TaxAmount, &x.Total, &x.Remark, &x.Completed, &x.CompletedAt, &x.Abandoned, &x.Accepted, &x.AcceptedAt, &x.CreatedAt)
 	if err != nil {
 		return x, err
 	}
@@ -488,4 +488,39 @@ func (s *Server) acceptQuotation(w http.ResponseWriter, r *http.Request) {
 		"client":       client,
 		"materials":    mats,
 	})
+}
+
+// setQuotationAbandon 弃单 / 再启（body: {"abandoned": true|false}）
+func (s *Server) setQuotationAbandon(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, 400, "无效 ID")
+		return
+	}
+	var in struct {
+		Abandoned bool `json:"abandoned"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, 400, "请求格式错误")
+		return
+	}
+	flag := 0
+	if in.Abandoned {
+		flag = 1
+	}
+	res, err := s.db.Exec(`UPDATE quotations SET abandoned = ? WHERE id = ?`, flag, id)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		fail(w, 404, "报价单不存在")
+		return
+	}
+	x, err := s.findQuotation(id)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, x)
 }

@@ -283,6 +283,7 @@ export interface Quotation {
   total: number
   remark: string
   completed: boolean
+  abandoned?: boolean
   completed_at: string
   created_at: string
   items: QuotationItem[]

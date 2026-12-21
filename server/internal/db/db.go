@@ -832,6 +832,12 @@ func migrateWorkers(d *sql.DB) error {
 		}
 	}
 
+	if cols, err := tableColumns(d, "quotations"); err == nil && !cols["abandoned"] {
+		if _, err := d.Exec(`ALTER TABLE quotations ADD COLUMN abandoned INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+
 	// 结算单/报价单只填了客户名、没绑客户档案：按名字回填 customer_id（保证客户页统计正确）
 	if _, err := d.Exec(`UPDATE settlements SET customer_id =
 		(SELECT c.id FROM customers c WHERE c.name = TRIM(settlements.payee) LIMIT 1)

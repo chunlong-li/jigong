@@ -149,6 +149,7 @@ type Quotation struct {
 	Remark     string          `json:"remark"`
 	Completed  bool            `json:"completed"`
 	CompletedAt string         `json:"completed_at"`
+	Abandoned  bool            `json:"abandoned"`
 	Accepted   bool            `json:"accepted"`
 	AcceptedAt string          `json:"accepted_at"`
 	CreatedAt  string          `json:"created_at"`

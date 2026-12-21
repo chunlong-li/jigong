@@ -14,7 +14,7 @@
       <template v-for="sec in quoteSections" :key="sec.key">
       <div v-if="sec.groups.length" class="sec-head">
         <span>{{ sec.title }}</span>
-        <el-tag size="small" :type="sec.key === 'done' ? 'info' : 'warning'" effect="plain">{{ sec.count }}</el-tag>
+        <el-tag size="small" :type="sec.key === 'done' || sec.key === 'abandoned' ? 'info' : 'warning'" effect="plain">{{ sec.count }}</el-tag>
       </div>
       <div v-for="g in sec.groups" :key="sec.key + '|' + g.key" class="cust-group">
         <div class="cust-head" @click="toggleGroup(g.key)">
@@ -24,7 +24,7 @@
             <el-tag size="small" effect="plain">{{ g.rows.length }} 张</el-tag>
           </div>
           <div class="cust-right">
-            <span v-if="g.pending > 0" class="cust-unsettled">{{ g.pending }} 张未完成</span>
+            <span v-if="g.pending > 0 && sec.key !== 'abandoned'" class="cust-unsettled">{{ g.pending }} 张未完成</span>
             <span class="form-tip">合计 ¥{{ money(g.total) }}</span>
           </div>
         </div>
@@ -33,7 +33,8 @@
             <div v-for="row in g.rows" :key="row.id" class="m-card">
               <div class="m-card-head">
                 <span class="m-card-title">{{ row.project_name || '未命名项目' }}</span>
-                <el-tag v-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
+                <el-tag v-if="row.abandoned" size="small" type="danger" effect="plain">弃单</el-tag>
+                <el-tag v-else-if="row.accepted" size="small" type="success" effect="plain">已接单</el-tag>
                 <el-tag v-else-if="row.completed" size="small" type="info" effect="plain">已完成</el-tag>
                 <el-tag v-else size="small" :type="row.quote_type === '同行报价' ? 'warning' : 'success'" effect="plain">
                   {{ row.quote_type || '客户报价' }}
@@ -58,6 +59,9 @@
                   {{ row.completed ? '已完成' : '完成' }}
                 </el-button>
                 <el-button size="small" type="primary" plain @click="exportExcel(row)">导出</el-button>
+                <el-button size="small" :type="row.abandoned ? 'success' : 'info'" plain @click="toggleAbandon(row)">
+                  {{ row.abandoned ? '再启' : '弃单' }}
+                </el-button>
                 <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
               </div>
             </div>
@@ -106,6 +110,9 @@
                   {{ row.completed ? '已完成' : '已完成' }}
                 </el-button>
                 <el-button link type="success" @click="exportExcel(row)">导出 Excel</el-button>
+                <el-button link :type="row.abandoned ? 'success' : 'info'" @click="toggleAbandon(row)">
+                  {{ row.abandoned ? '再启' : '弃单' }}
+                </el-button>
                 <el-button link type="danger" @click="remove(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -450,13 +457,18 @@ function buildGroups(rows: Quotation[]) {
 const allGroups = computed(() => buildGroups(list.value))
 
 const quoteSections = computed(() => {
-  const pending = list.value.filter((r) => !r.completed)
-  const done = list.value.filter((r) => r.completed)
+  const pending = list.value.filter((r) => !r.completed && !r.abandoned)
+  const done = list.value.filter((r) => r.completed && !r.abandoned)
+  const abandoned = list.value.filter((r) => !!r.abandoned)
   const made = buildGroups(done)
-  // 已完成的分组默认收起
   for (const g of made) {
     if (openGroups.value['done|' + g.key] === undefined) openGroups.value['done|' + g.key] = false
     g.key = 'done|' + g.key
+  }
+  const madeAb = buildGroups(abandoned)
+  for (const g of madeAb) {
+    if (openGroups.value['abandoned|' + g.key] === undefined) openGroups.value['abandoned|' + g.key] = false
+    g.key = 'abandoned|' + g.key
   }
   for (const g of buildGroups(pending)) {
     if (openGroups.value[g.key] === undefined) openGroups.value[g.key] = true
@@ -464,6 +476,7 @@ const quoteSections = computed(() => {
   return [
     { key: 'todo', title: '未完成', count: pending.length, groups: buildGroups(pending) },
     { key: 'done', title: '已完成', count: done.length, groups: made },
+    { key: 'abandoned', title: '弃单', count: abandoned.length, groups: madeAb },
   ]
 })
 
@@ -966,6 +979,28 @@ async function accept(row: Quotation) {
       acceptProject.value = r.project_name
       acceptMatDialog.value = true
     }
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
+async function toggleAbandon(row: Quotation) {
+  const on = !row.abandoned
+  try {
+    await ElMessageBox.confirm(
+      on
+        ? `确定把报价单「${row.quote_no || row.id}」标记为弃单？会移到底部「弃单」分类，可随时点「再启」。`
+        : `确定重新启用报价单「${row.quote_no || row.id}」？`,
+      on ? '弃单' : '再启',
+      { type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  try {
+    await api.abandonQuotation(row.id, on)
+    ElMessage.success(on ? '已弃单' : '已再启')
     await load()
   } catch (e: any) {
     ElMessage.error(e.message)
