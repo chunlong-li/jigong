@@ -283,6 +283,40 @@ cat > "$PKG/wizard/install" <<'EOF'
 ]
 EOF
 cp "$PKG/wizard/install" "$PKG/wizard/config"
+
+# 安装/升级向导里加「更新说明」一步（内容取 changelog 最新一段）
+python3 - "$PKG" "$VER" <<'PY'
+import json, pathlib, re, sys, html
+pkg = pathlib.Path(sys.argv[1]); ver = sys.argv[2]
+text = pathlib.Path('server/internal/api/changelog.md').read_text(encoding='utf-8')
+m = re.search(r'## v[^\n]*\n(.*?)(?=\n## |\Z)', text, re.S)
+body = m.group(1) if m else ''
+lines = []
+for raw in body.splitlines():
+    t = raw.strip()
+    if not t:
+        continue
+    if t.startswith('### '):
+        lines.append('<b>' + html.escape(t[4:]) + '</b>')
+    else:
+        lines.append(html.escape(t))
+help_text = '记工 v' + ver + '<br>' + '<br>'.join(lines)
+if len(help_text) > 4000:
+    help_text = help_text[:4000] + '…'
+
+def add_step(path, step, prepend=False):
+    p = pkg / 'wizard' / path
+    data = json.loads(p.read_text(encoding='utf-8')) if p.exists() else []
+    item = {'stepTitle': '更新说明', 'items': [{'type': 'tips', 'helpText': help_text}]}
+    if prepend:
+        data = [item] + data
+    else:
+        data = data + [item]
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+
+add_step('install', None)
+add_step('upgrade', None, prepend=True)
+PY
 cat > "$PKG/wizard/uninstall" <<'EOF'
 [
   {
