@@ -17,6 +17,7 @@ export interface Project {
   quotation_no: string
   work_days?: number
   work_hours?: number
+  work_date_count?: number
   created_at: string
   updated_at: string
 }

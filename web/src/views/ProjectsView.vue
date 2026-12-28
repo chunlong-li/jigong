@@ -42,7 +42,8 @@
           <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type }}</b></div>
           <div class="m-card-row"><span>合同金额</span><b class="money">¥ {{ money(row.contract_amount) }}</b></div>
           <div class="m-card-row" v-if="row.quotation_no"><span>来源报价单</span><b>{{ row.quotation_no }}</b></div>
-          <div class="m-card-row"><span>施工耗时</span><b>{{ elapsedDays(row) }}</b></div>
+          <div class="m-card-row"><span>施工总耗时</span><b>{{ elapsedDays(row) }}</b></div>
+          <div class="m-card-row"><span>施工耗时</span><b>{{ workDateText(row) }}</b></div>
           <div class="m-card-row"><span>总工时</span><b>{{ workTotal(row) }}</b></div>
           <div class="m-card-actions">
             <el-button size="small" type="success" plain @click="openMaterial(row)">进料</el-button>
@@ -77,8 +78,11 @@
           </template>
         </el-table-column>
         <el-table-column prop="start_date" label="开工日期" width="105" />
-        <el-table-column label="施工耗时" width="100" align="right">
+        <el-table-column label="施工总耗时" width="105" align="right">
           <template #default="{ row }">{{ elapsedDays(row) }}</template>
+        </el-table-column>
+        <el-table-column label="施工耗时" width="100" align="right">
+          <template #default="{ row }">{{ workDateText(row) }}</template>
         </el-table-column>
         <el-table-column label="总工时" width="120" align="right">
           <template #default="{ row }">{{ workTotal(row) }}</template>
@@ -352,6 +356,12 @@ function elapsedDays(row: Project): string {
   const to = row.status === 'done' && endStr ? new Date(endStr.replace(' ', 'T')) : new Date()
   const days = daysBetween(row.start_date, isNaN(to.getTime()) ? new Date() : to)
   return days + ' 天'
+}
+
+/** 施工耗时：该工地有记工的天数（同一天记几个人都算 1 天） */
+function workDateText(row: Project): string {
+  const n = Number(row.work_date_count || 0)
+  return n > 0 ? n + ' 天' : '—'
 }
 
 /** 总工时：记工按天合计（工日），另有计时/加班小时 */
