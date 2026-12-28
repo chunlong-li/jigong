@@ -354,15 +354,15 @@ desktop_uidir         = ui
 desktop_applaunchname = jigong.Application
 EOF
 
-# 商店「更新说明」= manifest 的 changelog 字段（HTML，行间用 <br>）
+# 商店「应用介绍」(desc) 放上一版更新内容；商店「更新说明」(changelog) 放当前版本
 python3 - "$PKG" <<'PYEOF'
 import pathlib, re, sys, html
 pkg = pathlib.Path(sys.argv[1])
 text = pathlib.Path('server/internal/api/changelog.md').read_text(encoding='utf-8')
-m = re.search(r'## v[^\n]*\n(.*?)(?=\n## |\Z)', text, re.S)
-lines = []
-if m:
-    for raw in m.group(1).splitlines():
+
+def html_of(body):
+    lines = []
+    for raw in body.splitlines():
         t = raw.strip()
         if not t:
             continue
@@ -370,14 +370,25 @@ if m:
             lines.append('<b>' + html.escape(t[4:]) + '</b>')
         else:
             lines.append(html.escape(t.lstrip('· ').strip()))
-body = '<br>'.join(lines) if lines else ''
-if len(body) > 3000:
-    body = body[:3000] + '…'
+    out = '<br>'.join(lines)
+    return out[:3000] + ('…' if len(out) > 3000 else '')
+
+secs = re.findall(r'## (v[^\n]*)\n(.*?)(?=\n## |\Z)', text, re.S)
+cur = html_of(secs[0][1]) if secs else ''
+prev = html_of(secs[1][1]) if len(secs) > 1 else ''
+
 mp = pkg / 'manifest'
 s = mp.read_text(encoding='utf-8')
-if not re.search(r'^changelog\s*=', s, re.M):
-    s = s.rstrip() + '\n' + 'changelog             = ' + body + '\n'
-    mp.write_text(s, encoding='utf-8')
+if cur and not re.search(r'^changelog\s*=', s, re.M):
+    s = s.rstrip() + '\n' + 'changelog             = ' + cur + '\n'
+if prev:
+    def repl(m):
+        val = m.group(0)
+        if '<b>' in val:
+            return val
+        return val + '<br><b>上一版更新</b><br>' + prev
+    s = re.sub(r'^desc\s*=.*$', repl, s, count=1, flags=re.M)
+mp.write_text(s, encoding='utf-8')
 PYEOF
 
 mkdir -p "$OUT"
