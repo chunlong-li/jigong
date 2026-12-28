@@ -42,6 +42,8 @@
           <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type }}</b></div>
           <div class="m-card-row"><span>合同金额</span><b class="money">¥ {{ money(row.contract_amount) }}</b></div>
           <div class="m-card-row" v-if="row.quotation_no"><span>来源报价单</span><b>{{ row.quotation_no }}</b></div>
+          <div class="m-card-row"><span>施工耗时</span><b>{{ elapsedDays(row) }}</b></div>
+          <div class="m-card-row"><span>总工时</span><b>{{ workTotal(row) }}</b></div>
           <div class="m-card-actions">
             <el-button size="small" type="success" plain @click="openMaterial(row)">进料</el-button>
             <el-button size="small" @click="openMaterialList(row)">进料明细</el-button>
@@ -75,6 +77,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="start_date" label="开工日期" width="105" />
+        <el-table-column label="施工耗时" width="100" align="right">
+          <template #default="{ row }">{{ elapsedDays(row) }}</template>
+        </el-table-column>
+        <el-table-column label="总工时" width="120" align="right">
+          <template #default="{ row }">{{ workTotal(row) }}</template>
+        </el-table-column>
         <el-table-column label="合同金额" width="120" align="right">
           <template #default="{ row }"><span class="money">{{ money(row.contract_amount) }}</span></template>
         </el-table-column>
@@ -327,6 +335,34 @@ function onClientChange(v: string) {
 }
 
 const form = reactive<Partial<Project>>(empty())
+
+function daysBetween(from: string, to: Date = new Date()): number {
+  const d = new Date((from || '').replace(/-/g, '/'))
+  if (isNaN(d.getTime())) return 0
+  const end = new Date(to.getFullYear(), to.getMonth(), to.getDate())
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const diff = Math.round((end.getTime() - start.getTime()) / 86400000)
+  return diff < 0 ? 0 : diff + 1
+}
+
+/** 施工耗时：开工日期到今天（含今天）；已完工用更新日期 */
+function elapsedDays(row: Project): string {
+  if (!row.start_date) return '—'
+  const endStr = row.updated_at || ''
+  const to = row.status === 'done' && endStr ? new Date(endStr.replace(' ', 'T')) : new Date()
+  const days = daysBetween(row.start_date, isNaN(to.getTime()) ? new Date() : to)
+  return days + ' 天'
+}
+
+/** 总工时：记工按天合计（工日），另有计时/加班小时 */
+function workTotal(row: Project): string {
+  const days = Number(row.work_days || 0)
+  const hours = Number(row.work_hours || 0)
+  const parts: string[] = []
+  if (days > 0) parts.push(`${Number(days.toFixed(2))} 工日`)
+  if (hours > 0) parts.push(`${Number(hours.toFixed(2))} 小时`)
+  return parts.length ? parts.join(' + ') : '—'
+}
 
 const statusText = (s: string) => ({ active: '在建', done: '已完工', paused: '暂停' }[s] ?? s)
 const statusType = (s: string) => ({ active: 'success', done: 'info', paused: 'warning' }[s] ?? 'info')

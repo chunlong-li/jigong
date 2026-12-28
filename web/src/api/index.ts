@@ -15,6 +15,8 @@ export interface Project {
   remark: string
   quotation_id: number
   quotation_no: string
+  work_days?: number
+  work_hours?: number
   created_at: string
   updated_at: string
 }

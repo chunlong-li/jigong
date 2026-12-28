@@ -17,6 +17,8 @@ type Project struct {
 	Remark         string  `json:"remark"`
 	QuotationID    int64   `json:"quotation_id"`
 	QuotationNo    string  `json:"quotation_no"`
+	WorkDays       float64 `json:"work_days"`
+	WorkHours      float64 `json:"work_hours"`
 	CreatedAt      string  `json:"created_at"`
 	UpdatedAt      string  `json:"updated_at"`
 }
