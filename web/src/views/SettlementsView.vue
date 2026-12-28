@@ -211,7 +211,7 @@
               </el-select>
               <div v-if="customerOutstanding > 0" class="bal-tip">
                 <el-checkbox v-model="carryBalance" @change="onCarryBalanceChange">
-                  带入客户历史结余（未结 ¥{{ money(customerOutstanding) }}）
+                  带入客户历史结余（{{ customerUnsettled.length }} 张未结 ¥{{ money(customerOutstanding) }}）
                 </el-checkbox>
               </div>
               <div v-else-if="customerPick" class="bal-tip muted">该客户没有未结余款</div>
@@ -638,6 +638,7 @@ interface Row {
   quantity: number
   unit_price: number
   total?: boolean // 点工「总工数」行：唯一带价的行
+  carry?: boolean // 带入的历史未结行
 }
 
 const list = ref<Settlement[]>([])
@@ -656,44 +657,48 @@ const customerOptions = ref<Customer[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerPick = ref('')
 const carryBalance = ref(false)
-const BALANCE_ROW_NAME = '客户历史结余'
-
-/** 当前所选客户的未结余款（客户页的未结款合计） */
-const customerOutstanding = computed(() => {
+// 当前客户未结完的结算单（未结 = 应付 - 已收，排除正在编辑的这张）
+const customerUnsettled = computed(() => {
   const name = (customerPick.value || '').trim()
-  if (!name) return 0
-  const hit = customerOptions.value.find((c) => c.name === name)
-  return hit ? Number(hit.outstanding || 0) : 0
+  if (!name) return []
+  return list.value.filter(
+    (r) =>
+      !r.settled &&
+      (r.customer_name || r.payee || '').trim() === name &&
+      r.id !== editingId.value &&
+      unsettledOf(r) > 0,
+  )
 })
+const customerOutstanding = computed(() =>
+  Number(customerUnsettled.value.reduce((s, r) => s + unsettledOf(r), 0).toFixed(2)),
+)
 
-function balanceRowIndex() {
-  return form.items.findIndex((r) => r.name === BALANCE_ROW_NAME)
-}
-
-/** 勾选/取消「带入客户历史结余」 */
+/** 勾选/取消「带入客户历史结余」：按未结单逐张带入（单名 + 未结金额） */
 function onCarryBalanceChange(v: any) {
   const on = !!v
-  const idx = balanceRowIndex()
-  if (!on) {
-    if (idx >= 0) form.items.splice(idx, 1)
-    return
-  }
-  const amt = customerOutstanding.value
-  if (!(amt > 0)) {
+  form.items = form.items.filter((r) => !r.carry)
+  if (!on) return
+  const rows = customerUnsettled.value
+  if (!rows.length) {
     carryBalance.value = false
-    ElMessage.warning('该客户没有历史结余')
+    ElMessage.warning('该客户没有未结完的单子')
     return
   }
-  const row = emptyRow()
-  row.name = BALANCE_ROW_NAME
-  row.unit = '项'
-  row.quantity = 1
-  row.unit_price = Number(amt.toFixed(2))
-  row.mode = ''
-  row.path = []
-  if (idx >= 0) form.items.splice(idx, 1, row)
-  else form.items.unshift(row)
+  const added: Row[] = rows.map((r) => {
+    const row = emptyRow()
+    row.name = (r.project_name || r.settle_no || `结算单#${r.id}`).trim()
+    row.unit = '项'
+    row.quantity = 1
+    row.unit_price = Number(unsettledOf(r).toFixed(2))
+    row.mode = ''
+    row.path = []
+    row.room = r.settle_date || ''
+    row.carry = true
+    return row
+  })
+  form.items.unshift(...added)
 }
+
 const sourceMode = ref<'manual' | 'quotation'>('manual')
 const quotationId = ref<number | undefined>(undefined)
 const availableQuotations = ref<Quotation[]>([])
@@ -1139,7 +1144,7 @@ async function openEdit(row: Settlement) {
       })),
     })
     customerPick.value = x.payee || ''
-    carryBalance.value = (x.items || []).some((it) => it.name === BALANCE_ROW_NAME)
+    carryBalance.value = false
     period.value = [x.period_start, x.period_end]
     ratesFor.value = x.project_id || 0
     dialog.value = true
@@ -1242,13 +1247,13 @@ function onCustomerChange(v: string) {
   form.payee = name
   const hit = customerOptions.value.find((c) => c.name === name)
   form.customer_id = hit ? hit.id : 0
-  // 如果已经勾了「带入历史结余」，跟着新客户刷新金额；没未结就取消
+  // 如果已经勾了「带入历史结余」，跟着新客户逐张刷新；没未结就取消
   if (carryBalance.value) {
-    if (customerOutstanding.value > 0) {
+    if (customerUnsettled.value.length) {
       onCarryBalanceChange(true)
     } else {
       carryBalance.value = false
-      onCarryBalanceChange(false)
+      form.items = form.items.filter((r) => !r.carry)
     }
   }
 }
