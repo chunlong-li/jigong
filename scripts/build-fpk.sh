@@ -340,7 +340,7 @@ cat > "$PKG/manifest" <<EOF
 appname               = jigong
 version               = $VER
 display_name          = 记工
-desc                  = 工地记工与结算：记工（一天/半天/加班）、进料登记、价格明细、报价单与结算单（Excel 导出）。纯本地部署，数据只存在您自己的 NAS 上。默认账号 admin / admin123（首次登录请修改密码）。
+desc                  = 工地记工与结算工具：工地项目、记工（一天/半天/加班，可修改）、进料登记、价格明细、报价单、结算单、材料清单；按尺寸算料（隔墙、吊顶、铝扣板、龙骨排料）、计算簿（自由算式+变量+模板+导出 Excel）；客户与工地联动、未结款统计；手机端适配。纯本地部署，数据只存在您自己的 NAS 上。默认账号 admin / admin123（首次登录请修改密码）。
 platform              = $PLATFORM
 source                = thirdparty
 maintainer            = 东坑木作小李
@@ -381,13 +381,6 @@ mp = pkg / 'manifest'
 s = mp.read_text(encoding='utf-8')
 if cur and not re.search(r'^changelog\s*=', s, re.M):
     s = s.rstrip() + '\n' + 'changelog             = ' + cur + '\n'
-if prev:
-    def repl(m):
-        val = m.group(0)
-        if '<b>' in val:
-            return val
-        return val + '<br><b>上一版更新</b><br>' + prev
-    s = re.sub(r'^desc\s*=.*$', repl, s, count=1, flags=re.M)
 mp.write_text(s, encoding='utf-8')
 PYEOF
 
