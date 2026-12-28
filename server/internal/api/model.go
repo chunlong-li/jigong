@@ -20,6 +20,7 @@ type Project struct {
 	WorkDays       float64 `json:"work_days"`
 	WorkHours      float64 `json:"work_hours"`
 	WorkDateCount  int64   `json:"work_date_count"`
+	FirstWorkDate  string  `json:"first_work_date"`
 	CreatedAt      string  `json:"created_at"`
 	UpdatedAt      string  `json:"updated_at"`
 }

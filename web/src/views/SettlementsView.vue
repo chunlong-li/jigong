@@ -848,7 +848,7 @@ async function onProjectChange(id: number) {
   clearAllContent(true)
 
   // 期间：项目开工日期 → 今天（没填开工日期则用本月 1 号）
-  const start = p.start_date || monthStart()
+  const start = p.first_work_date || p.start_date || monthStart()
   form.period_start = start
   form.period_end = today()
   period.value = [start, today()]

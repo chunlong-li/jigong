@@ -18,6 +18,7 @@ export interface Project {
   work_days?: number
   work_hours?: number
   work_date_count?: number
+  first_work_date?: string
   created_at: string
   updated_at: string
 }

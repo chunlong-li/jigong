@@ -41,6 +41,7 @@
           <div class="m-card-row" v-if="row.site_address"><span>地址</span><b>{{ row.site_address }}</b></div>
           <div class="m-card-row"><span>承包方式</span><b>{{ row.contract_type }}</b></div>
           <div class="m-card-row"><span>合同金额</span><b class="money">¥ {{ money(row.contract_amount) }}</b></div>
+          <div class="m-card-row"><span>开工日期</span><b>{{ startText(row) }}</b></div>
           <div class="m-card-row" v-if="row.quotation_no"><span>来源报价单</span><b>{{ row.quotation_no }}</b></div>
           <div class="m-card-row"><span>施工总耗时</span><b>{{ elapsedDays(row) }}</b></div>
           <div class="m-card-row"><span>施工耗时</span><b>{{ workDateText(row) }}</b></div>
@@ -77,7 +78,9 @@
             <el-tag size="small" effect="plain">{{ row.contract_type || '包工包料' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="start_date" label="开工日期" width="105" />
+        <el-table-column label="开工日期" width="105">
+          <template #default="{ row }">{{ startText(row) }}</template>
+        </el-table-column>
         <el-table-column label="施工总耗时" width="105" align="right">
           <template #default="{ row }">{{ elapsedDays(row) }}</template>
         </el-table-column>
@@ -350,11 +353,17 @@ function daysBetween(from: string, to: Date = new Date()): number {
 }
 
 /** 施工耗时：开工日期到今天（含今天）；已完工用更新日期 */
+/** 开工日期：按第一天记工算；没有记工就用项目里填的开工日期 */
+function startText(row: Project): string {
+  return row.first_work_date || row.start_date || '—'
+}
+
 function elapsedDays(row: Project): string {
-  if (!row.start_date) return '—'
+  const start = row.first_work_date || row.start_date
+  if (!start) return '—'
   const endStr = row.updated_at || ''
   const to = row.status === 'done' && endStr ? new Date(endStr.replace(' ', 'T')) : new Date()
-  const days = daysBetween(row.start_date, isNaN(to.getTime()) ? new Date() : to)
+  const days = daysBetween(start, isNaN(to.getTime()) ? new Date() : to)
   return days + ' 天'
 }
 
