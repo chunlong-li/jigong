@@ -361,8 +361,11 @@ function startText(row: Project): string {
 function elapsedDays(row: Project): string {
   const start = row.first_work_date || row.start_date
   if (!start) return '—'
-  const endStr = row.updated_at || ''
-  const to = row.status === 'done' && endStr ? new Date(endStr.replace(' ', 'T')) : new Date()
+  // 已完工：算到最后一天记工；在建：算到今天
+  let to = new Date()
+  if (row.status === 'done' && row.last_work_date) {
+    to = new Date(row.last_work_date.replace(/-/g, '/'))
+  }
   const days = daysBetween(start, isNaN(to.getTime()) ? new Date() : to)
   return days + ' 天'
 }

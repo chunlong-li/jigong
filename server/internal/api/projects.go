@@ -24,6 +24,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 	                  COALESCE((SELECT SUM(w.quantity) FROM worklogs w WHERE w.project_id = p.id AND (w.mode = 'hour' OR (w.mode = 'day' AND w.day_type = 'overtime'))), 0),
 	                  COALESCE((SELECT COUNT(DISTINCT w.work_date) FROM worklogs w WHERE w.project_id = p.id), 0),
 	                  COALESCE((SELECT MIN(w.work_date) FROM worklogs w WHERE w.project_id = p.id), ''),
+	                  COALESCE((SELECT MAX(w.work_date) FROM worklogs w WHERE w.project_id = p.id), ''),
 	                  p.created_at, p.updated_at
 	           FROM projects p LEFT JOIN customers c ON c.id = p.customer_id WHERE 1=1`
 	args := []any{}
@@ -51,7 +52,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&p.ID, &p.Name, &p.SiteAddress, &p.Client, &p.Contact,
 			&p.ContractAmount, &p.StartDate, &p.Status, &p.ContractType, &p.Remark,
 			&p.CustomerID, &p.CustomerName,
-			&p.QuotationID, &p.QuotationNo, &p.WorkDays, &p.WorkHours, &p.WorkDateCount, &p.FirstWorkDate, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.QuotationID, &p.QuotationNo, &p.WorkDays, &p.WorkHours, &p.WorkDateCount, &p.FirstWorkDate, &p.LastWorkDate, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
