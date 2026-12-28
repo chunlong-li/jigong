@@ -209,6 +209,12 @@
               >
                 <el-option v-for="c in customerOptions" :key="c.id" :label="c.name" :value="c.name" />
               </el-select>
+              <div v-if="customerOutstanding > 0" class="bal-tip">
+                <el-checkbox v-model="carryBalance" @change="onCarryBalanceChange">
+                  带入客户历史结余（未结 ¥{{ money(customerOutstanding) }}）
+                </el-checkbox>
+              </div>
+              <div v-else-if="customerPick" class="bal-tip muted">该客户没有未结余款</div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -649,6 +655,45 @@ const pickerOpen = ref(false)
 const customerOptions = ref<Customer[]>([])
 const workers = ref<{ id: number; name: string; internal_rate: number; external_rate: number }[]>([])
 const customerPick = ref('')
+const carryBalance = ref(false)
+const BALANCE_ROW_NAME = '客户历史结余'
+
+/** 当前所选客户的未结余款（客户页的未结款合计） */
+const customerOutstanding = computed(() => {
+  const name = (customerPick.value || '').trim()
+  if (!name) return 0
+  const hit = customerOptions.value.find((c) => c.name === name)
+  return hit ? Number(hit.outstanding || 0) : 0
+})
+
+function balanceRowIndex() {
+  return form.items.findIndex((r) => r.name === BALANCE_ROW_NAME)
+}
+
+/** 勾选/取消「带入客户历史结余」 */
+function onCarryBalanceChange(v: any) {
+  const on = !!v
+  const idx = balanceRowIndex()
+  if (!on) {
+    if (idx >= 0) form.items.splice(idx, 1)
+    return
+  }
+  const amt = customerOutstanding.value
+  if (!(amt > 0)) {
+    carryBalance.value = false
+    ElMessage.warning('该客户没有历史结余')
+    return
+  }
+  const row = emptyRow()
+  row.name = BALANCE_ROW_NAME
+  row.unit = '项'
+  row.quantity = 1
+  row.unit_price = Number(amt.toFixed(2))
+  row.mode = ''
+  row.path = []
+  if (idx >= 0) form.items.splice(idx, 1, row)
+  else form.items.unshift(row)
+}
 const sourceMode = ref<'manual' | 'quotation'>('manual')
 const quotationId = ref<number | undefined>(undefined)
 const availableQuotations = ref<Quotation[]>([])
@@ -954,6 +999,7 @@ function clearAllContent(keepProject = false) {
   customerPick.value = ''
   form.payee = ''
   form.customer_id = 0
+  carryBalance.value = false
   form.items = []
   form.deduction = 0
   form.remark = ''
@@ -1093,6 +1139,7 @@ async function openEdit(row: Settlement) {
       })),
     })
     customerPick.value = x.payee || ''
+    carryBalance.value = (x.items || []).some((it) => it.name === BALANCE_ROW_NAME)
     period.value = [x.period_start, x.period_end]
     ratesFor.value = x.project_id || 0
     dialog.value = true
@@ -1195,6 +1242,15 @@ function onCustomerChange(v: string) {
   form.payee = name
   const hit = customerOptions.value.find((c) => c.name === name)
   form.customer_id = hit ? hit.id : 0
+  // 如果已经勾了「带入历史结余」，跟着新客户刷新金额；没未结就取消
+  if (carryBalance.value) {
+    if (customerOutstanding.value > 0) {
+      onCarryBalanceChange(true)
+    } else {
+      carryBalance.value = false
+      onCarryBalanceChange(false)
+    }
+  }
 }
 
 const replaceIndex = ref(-1)
@@ -1427,6 +1483,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.bal-tip {
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
 .detail-tools {
   display: flex;
   align-items: center;
