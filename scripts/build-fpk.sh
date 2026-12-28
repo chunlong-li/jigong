@@ -354,6 +354,32 @@ desktop_uidir         = ui
 desktop_applaunchname = jigong.Application
 EOF
 
+# 商店「更新说明」= manifest 的 changelog 字段（HTML，行间用 <br>）
+python3 - "$PKG" <<'PYEOF'
+import pathlib, re, sys, html
+pkg = pathlib.Path(sys.argv[1])
+text = pathlib.Path('server/internal/api/changelog.md').read_text(encoding='utf-8')
+m = re.search(r'## v[^\n]*\n(.*?)(?=\n## |\Z)', text, re.S)
+lines = []
+if m:
+    for raw in m.group(1).splitlines():
+        t = raw.strip()
+        if not t:
+            continue
+        if t.startswith('### '):
+            lines.append('<b>' + html.escape(t[4:]) + '</b>')
+        else:
+            lines.append(html.escape(t.lstrip('· ').strip()))
+body = '<br>'.join(lines) if lines else ''
+if len(body) > 3000:
+    body = body[:3000] + '…'
+mp = pkg / 'manifest'
+s = mp.read_text(encoding='utf-8')
+if not re.search(r'^changelog\s*=', s, re.M):
+    s = s.rstrip() + '\n' + 'changelog             = ' + body + '\n'
+    mp.write_text(s, encoding='utf-8')
+PYEOF
+
 mkdir -p "$OUT"
 FPK="$OUT/jigong-v$VER-$ARCH-fnos.fpk"
 if command -v fnpack >/dev/null 2>&1 && [ "$(fnpack cert status 2>/dev/null | grep -c ready)" -ge 1 ]; then
